@@ -88,10 +88,10 @@ python selftest.py "刷题.html"
 
 ```bash
 # Windows
-git clone https://github.com/<your-name>/quiz-forge.git "%USERPROFILE%\.agents\skills\quiz-forge"
+git clone https://github.com/chengzhuohao99-dev/quiz-forge.git "%USERPROFILE%\.agents\skills\quiz-forge"
 
 # macOS / Linux
-git clone https://github.com/<your-name>/quiz-forge.git ~/.agents/skills/quiz-forge
+git clone https://github.com/chengzhuohao99-dev/quiz-forge.git ~/.agents/skills/quiz-forge
 ```
 
 装好后对 AI 说：**「用 quiz-forge 把这个题库做成刷题网页」**，它会读 `SKILL.md`、跑上面三条命令，产出同款页面。
