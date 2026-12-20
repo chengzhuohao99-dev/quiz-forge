@@ -1,0 +1,59 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 安装依赖
+        run: pip install python-docx
+
+      - name: 构建示例刷题页
+        run: python templates/build.py --qbank examples/sample.qbank.json --out build/index.html --title "刷题示例"
+
+      - name: 自检
+        run: python tools/ci_check.py build/index.html
+
+      - name: 打包资产
+        run: |
+          set -e
+          mkdir -p dist/demo dist/skill dist/templates
+          cp build/index.html dist/demo/index.html
+          [ -f start-mobile.bat ] && cp start-mobile.bat dist/demo/ || true
+          [ -f start-mobile.sh ]  && cp start-mobile.sh  dist/demo/ || true
+          [ -f README.md ] && cp README.md dist/demo/ || true
+
+          cp SKILL.md dist/skill/
+          [ -f install.ps1 ] && cp install.ps1 dist/skill/ || true
+          [ -f install.sh ]  && cp install.sh  dist/skill/ || true
+          [ -f LICENSE ] && cp LICENSE dist/skill/ || true
+          cp -r templates dist/skill/templates
+
+          cp -r templates/. dist/templates/
+
+          (cd dist/demo && zip -qr ../quiz-forge-demo.zip .)
+          (cd dist/skill && zip -qr ../quiz-forge-skill.zip .)
+          (cd dist/templates && zip -qr ../quiz-forge-templates.zip .)
+          ls -lh dist/*.zip
+
+      - name: 发布 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/quiz-forge-demo.zip
+            dist/quiz-forge-skill.zip
+            dist/quiz-forge-templates.zip
+          generate_release_notes: true
