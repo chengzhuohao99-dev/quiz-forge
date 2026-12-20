@@ -14,7 +14,8 @@
   var LS = 'dqkt-v3', LS_OLD = 'dqkt-v2';
   var ST = {
     view: 'home', tab: 'todo', mode: 'normal',
-    sel: {}, pickMode: 'random', startAt: 1, shuffleOpts: true, limit: null, paperMode: true,
+    sel: {}, pickMode: 'random', startAt: 1, endAt: null, shuffleOpts: true, shuffleQ: false,
+    limit: null, paperMode: true,
     queue: [], pos: 0, ans: [], submitted: false, review: false,
     log: [], clearedTip: false, navOpen: false, unsureOnly: false,
     src: { todo: true, history: false, unsure: false },
@@ -24,7 +25,8 @@
   function save(){
     try{
       localStorage.setItem(LS, JSON.stringify({
-        sel: ST.sel, pickMode: ST.pickMode, startAt: ST.startAt, shuffleOpts: ST.shuffleOpts, limit: ST.limit,
+        sel: ST.sel, pickMode: ST.pickMode, startAt: ST.startAt, endAt: ST.endAt,
+        shuffleOpts: ST.shuffleOpts, shuffleQ: ST.shuffleQ, limit: ST.limit,
         paperMode: ST.paperMode, src: ST.src,
         wrongHistory: ST.store.wrongHistory, wrongTodo: ST.store.wrongTodo,
         fav: ST.store.fav, unsure: ST.store.unsure
@@ -39,7 +41,9 @@
       if (d.pickMode === 'order' || d.pickMode === 'random') ST.pickMode = d.pickMode;
       else if (typeof d.shuffle === 'boolean') ST.pickMode = d.shuffle ? 'random' : 'order';
       if (d.startAt > 0) ST.startAt = d.startAt;
+      if (d.endAt > 0) ST.endAt = d.endAt;
       if (typeof d.shuffleOpts === 'boolean') ST.shuffleOpts = d.shuffleOpts;
+      if (typeof d.shuffleQ === 'boolean') ST.shuffleQ = d.shuffleQ;
       if (typeof d.paperMode === 'boolean') ST.paperMode = d.paperMode;
       if (d.limit && d.limit > 0) ST.limit = d.limit;
       if (d.src && typeof d.src === 'object') ST.src = d.src;
@@ -206,34 +210,42 @@
       + '<label class="switch sm' + (ST.paperMode ? ' on' : '') + '" id="swpaper">'
       + '<span class="track"></span><span>交卷后批改</span></label>'
       + '</div>';
-    html += '<div class="quickbar"><span class="qlabel">刷多少题</span>'
-      + '<button class="chip' + (!ST.limit ? ' on' : '') + '" data-q="0">全部</button>'
+    var chs = [], selTotal = 0;
+    for (var ci = 0; ci < G.length; ci++){
+      if (ST.sel[G[ci].id]){
+        selTotal += G[ci].count;
+        if (chs.indexOf(G[ci].chapter) < 0) chs.push(G[ci].chapter);
+      }
+    }
+    var singleCh = chs.length === 1 ? chs[0] : '';
+    var rt = rangeText(selTotal);
+    var scopeTxt = singleCh ? '《' + esc(singleCh) + '》' : (chs.length ? '已选 ' + chs.length + ' 个章节' : '还没选章节');
+    html += '<div class="quickbar"><span class="qlabel">题目范围</span>'
+      + '<label class="limit">从第 <input id="startAt" type="number" min="1" placeholder="1"> 题</label>'
+      + '<label class="limit">到第 <input id="endAt" type="number" min="1" placeholder="' + (selTotal || '') + '"> 题</label>'
+      + '<button class="btn sm sec" id="rangeAll">整个范围</button>'
+      + '<span class="hint-inline" id="rtHint">' + scopeTxt + ' 按顺序数 · 当前 <b>' + rt.text + '</b></span>'
+      + '</div>';
+    html += '<div class="quickbar"><span class="qlabel">限量抽取</span>'
+      + '<button class="chip' + (!ST.limit ? ' on' : '') + '" data-q="0">范围内全部</button>'
+      + '<button class="chip' + (ST.limit === 20 ? ' on' : '') + '" data-q="20">20 题</button>'
       + '<button class="chip' + (ST.limit === 50 ? ' on' : '') + '" data-q="50">50 题</button>'
       + '<button class="chip' + (ST.limit === 100 ? ' on' : '') + '" data-q="100">100 题</button>'
-      + '<button class="chip' + (ST.limit === 200 ? ' on' : '') + '" data-q="200">200 题</button>'
       + '<label class="limit">自定义 <input id="lim" type="number" min="1" max="' + DATA.meta.total + '" placeholder="题数"> 题</label>'
+      + '<span class="hint-inline" id="limHint">' + (ST.limit
+          ? '范围内' + (ST.pickMode === 'random' ? '随机' : '按顺序') + '取 ' + pickCount(selTotal) + ' 题'
+          : '不限量，范围内 ' + rt.n + ' 题全上') + '</span>'
       + '</div>';
     html += '<div class="quickbar"><span class="qlabel">出题方式</span>'
       + '<span class="seg">'
       + '<button class="segbtn' + (ST.pickMode === 'order' ? ' on' : '') + '" data-pick="order">按顺序</button>'
       + '<button class="segbtn' + (ST.pickMode === 'random' ? ' on' : '') + '" data-pick="random">随机抽取</button>'
       + '</span>'
+      + '<label class="switch sm' + (ST.shuffleQ ? ' on' : '') + '" id="swqord">'
+      + '<span class="track"></span><span>打乱出题顺序</span></label>'
       + '<span class="hint-inline">' + (ST.pickMode === 'order'
-          ? '按题库原顺序往后取'
-          : '从所选范围随机抽题，顺序随机打乱') + '</span>'
-      + '</div>';
-    var chs = [];
-    for (var ci = 0; ci < G.length; ci++){
-      if (ST.sel[G[ci].id] && chs.indexOf(G[ci].chapter) < 0) chs.push(G[ci].chapter);
-    }
-    var singleCh = chs.length === 1 ? chs[0] : '';
-    html += '<div class="quickbar"><span class="qlabel">起始位置</span>'
-      + (ST.pickMode === 'order'
-          ? '<label class="limit">从第 <input id="startAt" type="number" min="1" placeholder="1"> 题开始</label>'
-            + '<span class="hint-inline">' + (singleCh
-                ? '当前章节：' + esc(singleCh) + '（按所选内容的顺序数，留空＝第 1 题）'
-                : (chs.length ? '选了 ' + chs.length + ' 个章节，按所选范围整体顺序数' : '')) + '</span>'
-          : '<span class="hint-inline">随机抽取模式不设起点；点「按顺序」才能选从第几题开始</span>')
+          ? '范围内按题库原顺序取题' + (ST.shuffleQ ? '，取完再打乱做题顺序' : '')
+          : '范围内随机抽题，题目顺序天然打乱') + '</span>'
       + '</div>';
 
     var byChapter = {}, order = [];
@@ -318,14 +330,42 @@
       });
     });
     var sa = view.querySelector('#startAt');
+    function refreshRangeUI(){
+      var total = selCount().questions;
+      var r = rangeText(total);
+      var h1 = view.querySelector('#rtHint');
+      if (h1) h1.innerHTML = scopeTxt + ' 按顺序数 · 当前 <b>' + r.text + '</b>';
+      var h2 = view.querySelector('#limHint');
+      if (h2) h2.innerHTML = ST.limit
+        ? '范围内' + (ST.pickMode === 'random' ? '随机' : '按顺序') + '取 ' + pickCount(total) + ' 题'
+        : '不限量，范围内 ' + r.n + ' 题全上';
+      renderBar();
+    }
     if (sa){
       if (ST.startAt > 1) sa.value = ST.startAt;
       sa.addEventListener('input', function(){
         var v = parseInt(sa.value, 10);
         ST.startAt = (v > 0) ? v : 1;
-        save(); renderBar();
+        save(); refreshRangeUI();
       });
     }
+    var ea = view.querySelector('#endAt');
+    if (ea){
+      if (ST.endAt) ea.value = ST.endAt;
+      ea.addEventListener('input', function(){
+        var v = parseInt(ea.value, 10);
+        ST.endAt = (v > 0) ? v : null;
+        save(); refreshRangeUI();
+      });
+    }
+    var ra = view.querySelector('#rangeAll');
+    if (ra) ra.addEventListener('click', function(){
+      ST.startAt = 1; ST.endAt = null; save(); renderSelect();
+    });
+    var sq = view.querySelector('#swqord');
+    if (sq) sq.addEventListener('click', function(){
+      ST.shuffleQ = !ST.shuffleQ; save(); renderSelect();
+    });
     var lim = view.querySelector('#lim');
     if (lim){
       if (ST.limit) lim.value = ST.limit;
@@ -338,7 +378,7 @@
           var on = (q === 0 && !ST.limit) || (q > 0 && ST.limit === q);
           c.classList.toggle('on', on);
         });
-        renderBar();
+        refreshRangeUI();
       });
     }
     renderBar();
@@ -347,16 +387,13 @@
   function renderBar(){
     if (ST.view !== 'select'){ bar.innerHTML = ''; return; }
     var c = selCount();
-    var afterStart = (ST.pickMode === 'order') ? Math.max(0, c.questions - Math.max(0, ST.startAt - 1)) : c.questions;
-    var willQ = ST.limit ? Math.min(ST.limit, afterStart) : afterStart;
+    var rt = rangeText(c.questions);
+    var willQ = pickCount(c.questions);
     var modeTxt = ST.pickMode === 'order' ? '按顺序' : '随机抽取';
     bar.innerHTML = '<div class="bar-in">'
       + '<div class="bar-info">已选 <b>' + c.chapters + '</b> 个章节 · <b>' + c.sessions + '</b> 次作业 · 共 <b>'
-      + c.questions + '</b> 题<br>本次 <b>' + modeTxt + '</b>'
-      + (ST.pickMode === 'order' && ST.startAt > 1
-          ? '（从第 ' + ST.startAt + ' 题开始' + (afterStart === 0 ? '，已超出范围' : '，剩 ' + afterStart + ' 题') + '）'
-          : '')
-      + (willQ ? ' 取 <b>' + willQ + '</b> 题' : '')
+      + c.questions + '</b> 题<br>范围 <b>' + rt.text + '</b> · 本次 <b>' + modeTxt + '</b>'
+      + ' 取 <b>' + willQ + '</b> 题' + (ST.pickMode === 'order' && ST.shuffleQ ? '（做题顺序已打乱）' : '')
       + '</div>'
       + '<button class="btn" id="go"' + (willQ ? '' : ' disabled') + '>'
       + (willQ ? '开始刷 ' + willQ + ' 题' : '没有题目') + '</button></div>';
@@ -385,25 +422,27 @@
       + '</span>'
       + '<label class="switch sm' + (ST.shuffleOpts ? ' on' : '') + '" id="swopt">'
       + '<span class="track"></span><span>打乱选项</span></label>'
+      + '<label class="switch sm' + (ST.shuffleQ ? ' on' : '') + '" id="swqord2">'
+      + '<span class="track"></span><span>打乱出题顺序</span></label>'
       + '<label class="switch sm' + (ST.paperMode ? ' on' : '') + '" id="swpaper">'
       + '<span class="track"></span><span>交卷后批改</span></label>'
       + (ST.tab === 'history' && hIds.length
           ? '<button class="btn sm sec" id="clearHist" style="margin-left:auto">清空历史</button>' : '')
       + '</div>';
-    if (ST.pickMode === 'order'){
-      var curCh = '', chSet = {};
-      for (var ci2 = 0; ci2 < ids.length; ci2++){
-        var cc = QMAP[ids[ci2]].chapter;
-        if (!chSet[cc]) chSet[cc] = 1;
-      }
-      var chArr = Object.keys(chSet);
-      curCh = chArr.length === 1 ? chArr[0] : '';
-      html += '<div class="quickbar"><span class="qlabel">起始位置</span>'
-        + '<label class="limit">从' + (curCh ? '《' + esc(curCh) + '》' : '本范围') + '第 '
-        + '<input id="startAt2" type="number" min="1" placeholder="1"> 题开始</label>'
-        + '<span class="hint-inline">' + (curCh ? '（按这 ' + ids.length + ' 题的入库顺序）' : '（选了 ' + chArr.length + ' 个章节，按整体顺序计）') + '</span>'
-        + '</div>';
+    var curCh = '', chSet = {};
+    for (var ci2 = 0; ci2 < ids.length; ci2++){
+      var cc = QMAP[ids[ci2]].chapter;
+      if (!chSet[cc]) chSet[cc] = 1;
     }
+    var chArr = Object.keys(chSet);
+    curCh = chArr.length === 1 ? chArr[0] : '';
+    html += '<div class="quickbar"><span class="qlabel">题目范围</span>'
+      + '<label class="limit">从第 <input id="startAt2" type="number" min="1" placeholder="1"> 题</label>'
+      + '<label class="limit">到第 <input id="endAt2" type="number" min="1" placeholder="' + (ids.length || '') + '"> 题</label>'
+      + '<button class="btn sm sec" id="rangeAll2">整个范围</button>'
+      + '<span class="hint-inline">' + (curCh ? '《' + esc(curCh) + '》' : (chArr.length ? chArr.length + ' 个章节' : '本范围'))
+      + ' 共 ' + ids.length + ' 题，按入库顺序数（留空＝全部）</span>'
+      + '</div>';
 
     if (!ids.length){
       var tips = {
@@ -467,15 +506,50 @@
       ST.store.wrongTodo = {};
       save(); renderWrong();
     });
+    function poolIdsOf(){
+      var pool = {};
+      if (ST.src.todo) todoIds().forEach(function(x){ pool[x] = 1; });
+      if (ST.src.history) historyIds().forEach(function(x){ pool[x] = 1; });
+      if (ST.src.unsure) unsureIds().forEach(function(x){ pool[x] = 1; });
+      return Object.keys(pool);
+    }
+    function refreshBar2(){
+      var n0 = poolIdsOf().length;
+      var r = rangeText(n0), n = pickCount(n0);
+      var info = bar.querySelector('.bar-info');
+      if (info) info.innerHTML = '抽题范围：待刷 ' + (ST.src.todo ? todoIds().length : 0)
+        + ' + 历史 ' + (ST.src.history ? historyIds().length : 0)
+        + ' + 不确定 ' + (ST.src.unsure ? unsureIds().length : 0)
+        + ' = <b>' + n0 + '</b> 题<br>范围 <b>' + r.text + '</b> · 本次 <b>'
+        + (ST.pickMode === 'order' ? '按顺序' : '随机抽取') + '</b> 取 <b>' + n + '</b> 题'
+        + (ST.pickMode === 'order' && ST.shuffleQ ? '（做题顺序已打乱）' : '');
+      var go = bar.querySelector('#go');
+      if (go) go.textContent = '开刷 ' + n + ' 题';
+    }
     var sa2 = view.querySelector('#startAt2');
     if (sa2){
       if (ST.startAt > 1) sa2.value = ST.startAt;
       sa2.addEventListener('input', function(){
         var v = parseInt(sa2.value, 10);
         ST.startAt = (v > 0) ? v : 1;
-        save();
+        save(); refreshBar2();
       });
     }
+    var ea2 = view.querySelector('#endAt2');
+    if (ea2){
+      if (ST.endAt) ea2.value = ST.endAt;
+      ea2.addEventListener('input', function(){
+        var v = parseInt(ea2.value, 10);
+        ST.endAt = (v > 0) ? v : null;
+        save(); refreshBar2();
+      });
+    }
+    var ra2 = view.querySelector('#rangeAll2');
+    if (ra2) ra2.addEventListener('click', function(){
+      ST.startAt = 1; ST.endAt = null; save(); renderWrong();
+    });
+    var sq2 = view.querySelector('#swqord2');
+    if (sq2) sq2.addEventListener('click', function(){ ST.shuffleQ = !ST.shuffleQ; save(); renderWrong(); });
     view.querySelector('#swopt').addEventListener('click', function(){ ST.shuffleOpts = !ST.shuffleOpts; save(); renderWrong(); });
     view.querySelectorAll('[data-pick]').forEach(function(el){
       el.addEventListener('click', function(){ ST.pickMode = el.getAttribute('data-pick'); save(); renderWrong(); });
@@ -483,23 +557,12 @@
     view.querySelector('#swpaper').addEventListener('click', function(){ ST.paperMode = !ST.paperMode; save(); renderWrong(); });
 
     bar.innerHTML = '';
-    var pool = {};
-    if (ST.src.todo) tIds.forEach(function(x){ pool[x] = 1; });
-    if (ST.src.history) hIds.forEach(function(x){ pool[x] = 1; });
-    if (ST.src.unsure) uIds.forEach(function(x){ pool[x] = 1; });
-    var poolIds = Object.keys(pool);
-    var afterStart2 = (ST.pickMode === 'order') ? Math.max(0, poolIds.length - Math.max(0, ST.startAt - 1)) : poolIds.length;
-    var pickN = ST.limit ? Math.min(ST.limit, afterStart2) : afterStart2;
+    var poolIds = poolIdsOf();
     if (poolIds.length){
       bar.innerHTML = '<div class="bar-in">'
-        + '<div class="bar-info">抽题范围：待刷 ' + (ST.src.todo ? tIds.length : 0)
-        + ' + 历史 ' + (ST.src.history ? hIds.length : 0)
-        + ' + 不确定 ' + (ST.src.unsure ? uIds.length : 0)
-        + ' = <b>' + poolIds.length + '</b> 题<br>本次 <b>'
-        + (ST.pickMode === 'order' ? '按顺序' : '随机抽取') + '</b>'
-        + (ST.pickMode === 'order' && ST.startAt > 1 ? '（从第 ' + ST.startAt + ' 题开始）' : '')
-        + ' ' + pickN + ' 题</div>'
-        + '<button class="btn" id="go">' + ('开刷 ' + pickN + ' 题') + '</button></div>';
+        + '<div class="bar-info"></div>'
+        + '<button class="btn" id="go">开刷</button></div>';
+      refreshBar2();
       bar.querySelector('#go').addEventListener('click', function(){ startWrongPool(poolIds); });
     } else {
       bar.innerHTML = '<div class="bar-in"><div class="bar-info">还没有勾选抽题来源：勾上「待刷 / 历史 / 不确定」任意一项即可开刷</div></div>';
@@ -538,23 +601,12 @@
       var v = parseInt(lim2.value, 10);
       ST.limit = (v > 0) ? v : null;
       save();
-      var pool2 = {};
-      if (ST.src.todo) todoIds().forEach(function(x){ pool2[x] = 1; });
-      if (ST.src.history) historyIds().forEach(function(x){ pool2[x] = 1; });
-      if (ST.src.unsure) unsureIds().forEach(function(x){ pool2[x] = 1; });
-      var poolLen2 = Object.keys(pool2).length;
-      var afterStart3 = (ST.pickMode === 'order') ? Math.max(0, poolLen2 - Math.max(0, ST.startAt - 1)) : poolLen2;
-      var n2 = ST.limit ? Math.min(ST.limit, afterStart3) : afterStart3;
-      var info = bar.querySelector('.bar-info');
-      if (info) info.innerHTML = '抽题范围：待刷 ' + (ST.src.todo ? todoIds().length : 0)
-        + ' + 历史 ' + (ST.src.history ? historyIds().length : 0)
-        + ' + 不确定 ' + (ST.src.unsure ? unsureIds().length : 0)
-        + ' = <b>' + poolLen2 + '</b> 题<br>本次 <b>'
-        + (ST.pickMode === 'order' ? '按顺序' : '随机抽取') + '</b>'
-        + (ST.pickMode === 'order' && ST.startAt > 1 ? '（从第 ' + ST.startAt + ' 题开始）' : '')
-        + ' ' + n2 + ' 题';
-      var go = bar.querySelector('#go');
-      if (go) go.textContent = '开刷 ' + n2 + ' 题';
+      srcbar.querySelectorAll('.chip').forEach(function(c){
+        var q = parseInt(c.getAttribute('data-q'), 10);
+        var on = (q === 0 && !ST.limit) || (q > 0 && ST.limit === q);
+        c.classList.toggle('on', on);
+      });
+      refreshBar2();
     });
   }
 
@@ -573,6 +625,8 @@
       + '</span>'
       + '<label class="switch sm' + (ST.shuffleOpts ? ' on' : '') + '" id="swopt">'
       + '<span class="track"></span><span>打乱选项</span></label>'
+      + '<label class="switch sm' + (ST.shuffleQ ? ' on' : '') + '" id="swqord3">'
+      + '<span class="track"></span><span>打乱出题顺序</span></label>'
       + '<label class="switch sm' + (ST.paperMode ? ' on' : '') + '" id="swpaper">'
       + '<span class="track"></span><span>交卷后批改</span></label>'
       + '<div class="sp"></div><span style="font-size:12.5px;color:var(--sub)">共 ' + ids.length + ' 题</span></div>';
@@ -595,6 +649,7 @@
       el.addEventListener('click', function(){ toggleFav(el.getAttribute('data-fav')); renderFav(); });
     });
     view.querySelector('#swopt').addEventListener('click', function(){ ST.shuffleOpts = !ST.shuffleOpts; save(); renderFav(); });
+    view.querySelector('#swqord3').addEventListener('click', function(){ ST.shuffleQ = !ST.shuffleQ; save(); renderFav(); });
     view.querySelectorAll('[data-pick]').forEach(function(el){
       el.addEventListener('click', function(){ ST.pickMode = el.getAttribute('data-pick'); save(); renderFav(); });
     });
@@ -608,14 +663,38 @@
   }
 
   /* ---------- 出题 ---------- */
+  // 题目区间 [startAt, endAt]：1 起算，留空＝从头 / 到末尾，越界自动夹取
+  function rangeOf(total){
+    total = Math.max(0, total);
+    var from = (ST.startAt > 1) ? Math.min(ST.startAt - 1, Math.max(0, total - 1)) : 0;
+    var to = (ST.endAt && ST.endAt > 0) ? Math.min(ST.endAt, total) : total;
+    if (to <= from) to = Math.min(total, from + 1);
+    return { from: from, to: Math.max(to, from) };
+  }
+  function rangeSize(total){ var r = rangeOf(total); return Math.max(0, r.to - r.from); }
+  function rangeText(total){
+    var r = rangeOf(total), n = Math.max(0, r.to - r.from);
+    var full = (ST.startAt <= 1) && (!ST.endAt || ST.endAt >= total);
+    return { full: full, n: n, text: full ? '全部 ' + total + ' 题' : ('第 ' + (r.from + 1) + '–' + r.to + ' 题，共 ' + n + ' 题') };
+  }
+  function pickCount(total){
+    var n = rangeSize(total);
+    return ST.limit ? Math.min(ST.limit, n) : n;
+  }
   function pickPool(qs, useStart){
-    if (ST.pickMode === 'random') shuffleArr(qs);
-    if (useStart && ST.pickMode === 'order' && ST.startAt > 1 && qs.length > 1){
-      var from = Math.min(ST.startAt - 1, qs.length - 1);
-      qs = qs.slice(from);
+    var arr = qs.slice();
+    if (useStart){
+      var r = rangeOf(arr.length);
+      arr = arr.slice(r.from, r.to);
     }
-    if (ST.limit && qs.length > ST.limit) qs = qs.slice(0, ST.limit);
-    return qs;
+    if (ST.pickMode === 'random'){
+      shuffleArr(arr);                                   // 区间内随机抽取
+      if (ST.limit) arr = arr.slice(0, ST.limit);        // 再按限量截断
+    } else {
+      if (ST.limit) arr = arr.slice(0, ST.limit);        // 顺序：区间内从头取 limit 题
+      if (ST.shuffleQ) shuffleArr(arr);                  // 仅打乱出题顺序，抽取范围不变
+    }
+    return arr;
   }
   function startNormal(){
     var qs = [];
@@ -680,6 +759,7 @@
     subtitle.textContent = reviewing ? '回看本次题目（只读）'
       : (ST.mode === 'todo' ? '待刷错题本' : ST.mode === 'history' ? '历史错题本'
         : ST.mode === 'unsure' ? '不确定题' : ST.mode === 'fav' ? '我的收藏' : '按章节 / 作业刷题')
+        + ' · 共 ' + ST.queue.length + ' 题' + (ST.shuffleQ ? ' · 顺序已打乱' : '')
         + (ST.paperMode ? ' · 交卷后批改' : '');
 
     var doneN = 0, flagN = 0, okN = 0, noN = 0;
