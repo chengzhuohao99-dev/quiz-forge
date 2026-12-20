@@ -47,6 +47,47 @@
 https://chengzhuohao99-dev.github.io/quiz-forge/docs/demo.html
 `
 
+## 一键安装（任选一个 AI 工具）
+
+`SKILL.md` 是通用技能格式，DSH、Claude Code、Codex 等都能直接加载。装到对应目录即可被"随时调用"。
+
+**Windows（PowerShell）**
+
+```powershell
+# 装给当前用户（DSH / 通用）：%USERPROFILE%\.agents\skills\quiz-forge
+irm https://fastly.jsdelivr.net/gh/chengzhuohao99-dev/quiz-forge@main/install.ps1 | iex
+
+# 或先下载再跑（更安全，能看清内容）
+#   .\install.ps1 -Target claude    # Claude Code：%USERPROFILE%\.claude\skills\quiz-forge
+#   .\install.ps1 -Target project   # 随项目走：.<项目>/.agents/skills/quiz-forge
+```
+
+**macOS / Linux**
+
+```bash
+curl -fsSL https://fastly.jsdelivr.net/gh/chengzhuohao99-dev/quiz-forge@main/install.sh | sh
+```
+
+**手动（三条命令，最透明）**
+
+```bash
+# macOS / Linux
+git clone https://github.com/chengzhuohao99-dev/quiz-forge.git ~/.agents/skills/quiz-forge
+# Windows PowerShell
+git clone https://github.com/chengzhuohao99-dev/quiz-forge.git "$env:USERPROFILE\.agents\skills\quiz-forge"
+```
+
+装好后对 AI 说：**「用 quiz-forge 把这个题库做成刷题网页」**，或直接说「照 quiz-forge 那样给这个题库做个刷题程序」。
+
+| AI 工具 | 技能目录 |
+|---|---|
+| DSH（通用 / 用户级） | `%USERPROFILE%\.agents\skills\` 或 `~/.agents/skills/` |
+| DSH（项目级，优先级更高） | `<项目根>/.agents/skills/` |
+| Claude Code | `%USERPROFILE%\.claude\skills\` 或 `~/.claude/skills/` |
+| 其他支持 SKILL.md 的框架 | 放它的 skills 根目录即可 |
+
+> 说明：DSH 会监听 skills 目录，装完不需要重启；升级就 `git pull`（zip 方式装的重新跑一次脚本）。
+
 ## 快速开始
 
 需要 Python 3.9+（只用标准库 + `python-docx`，读 PDF 再装 `pypdf`）。
@@ -91,19 +132,6 @@ python selftest.py "刷题.html"
 - 答案支持全角/半角冒号、答案含空格
 - 格式详见 `examples/sample-format.txt`，解析结果示例见 `examples/sample.qbank.json`
 
-## 作为 AI Skill 安装
-
-仓库根目录的 `SKILL.md` 就是一份可被 AI 直接加载的技能说明（含功能矩阵、实现要点、验证断言、12 条踩坑、迭代升级流程）。
-
-```bash
-# Windows
-git clone https://github.com/chengzhuohao99-dev/quiz-forge.git "%USERPROFILE%\.agents\skills\quiz-forge"
-
-# macOS / Linux
-git clone https://github.com/chengzhuohao99-dev/quiz-forge.git ~/.agents/skills/quiz-forge
-```
-
-装好后对 AI 说：**「用 quiz-forge 把这个题库做成刷题网页」**，它会读 `SKILL.md`、跑上面三条命令，产出同款页面。
 
 ## 目录结构
 
