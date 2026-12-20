@@ -62,9 +62,9 @@ jobs:
               echo
               echo "本版资产由 GitHub Actions 自动打包："
               echo
-              echo "- \`quiz-forge-demo.zip\` 示例刷题页 + 启动脚本"
-              echo "- \`quiz-forge-skill.zip\` 技能包（SKILL.md + templates + 安装脚本）"
-              echo "- \`quiz-forge-templates.zip\` 只要模板脚本"
+              echo "- `quiz-forge-demo.zip` 示例刷题页 + 启动脚本"
+              echo "- `quiz-forge-skill.zip` 技能包（SKILL.md + templates + 安装脚本）"
+              echo "- `quiz-forge-templates.zip` 只要模板脚本"
             } > release_body.md
           fi
           {
