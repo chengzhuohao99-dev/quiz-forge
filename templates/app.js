@@ -921,23 +921,40 @@
   }
 
   function navSheet(doneN, flagN){
-    var cells = '';
+    var cells = '', rightN = 0, wrongN = 0;
+    var graded = !!(ST.review || ST.submitted);
     for (var i = 0; i < ST.queue.length; i++){
       var a = ST.ans[i];
+      if (a.ok === true) rightN++;
+      if (a.ok === false) wrongN++;
       if (ST.unsureOnly && !a.flagged) continue;
       var cls = 'gcell';
-      if (a.picked.length) cls += ' done';
-      if (a.flagged) cls += ' flag';
+      if (a.flagged) cls += ' flag';                    // 绿底：不确定
+      if (a.ok === true) cls += ' right';               // 蓝：答对
+      else if (a.ok === false) cls += ' wrong';         // 红：答错
+      else if (a.picked.length) cls += ' done';
       if (i === ST.pos) cls += ' cur';
       cells += '<button class="' + cls + '" data-i="' + i + '">' + (i + 1) + '</button>';
     }
     var un = 0;
     for (var j = 0; j < ST.ans.length; j++) if (!ST.ans[j].picked.length) un++;
+    var head = graded
+      ? '答对 ' + rightN + ' · 答错 ' + wrongN + ' · 🚩不确定 ' + flagN
+      : '已答 ' + doneN + '/' + ST.queue.length + ' · 🚩不确定 ' + flagN;
+    var legend = graded
+      ? '<div class="legend">'
+        + '<span><i class="d right"></i>答对</span>'
+        + '<span><i class="d wrong"></i>答错</span>'
+        + '<span><i class="d flaggreen"></i>不确定</span>'
+        + '<span><i class="d wronggreen"></i>答错+不确定</span>'
+        + '<span><i class="d cur"></i>当前</span>'
+        + '<button class="chip' + (ST.unsureOnly ? ' on' : '') + '" id="onlyUnsure" style="margin-left:auto">只看不确定</button></div>'
+      : '<div class="legend"><span><i class="d done"></i>已答</span><span><i class="d"></i>未答</span>'
+        + '<span><i class="d flag"></i>不确定</span><span><i class="d cur"></i>当前</span>'
+        + '<button class="chip' + (ST.unsureOnly ? ' on' : '') + '" id="onlyUnsure" style="margin-left:auto">只看不确定</button></div>';
     return '<div class="overlay" id="navOverlay"><div class="sheet">'
-      + '<h3>题目导航<span>　已答 ' + doneN + '/' + ST.queue.length + ' · 🚩不确定 ' + flagN + '</span></h3>'
-      + '<div class="legend"><span><i class="d done"></i>已答</span><span><i class="d"></i>未答</span>'
-      + '<span><i class="d flag"></i>不确定</span><span><i class="d cur"></i>当前</span>'
-      + '<button class="chip' + (ST.unsureOnly ? ' on' : '') + '" id="onlyUnsure" style="margin-left:auto">只看不确定</button></div>'
+      + '<h3>题目导航<span>　' + head + '</span></h3>'
+      + legend
       + '<div class="grid">' + (cells || '<div class="empty" style="grid-column:1/-1;padding:20px">本次还没有标记不确定的题</div>') + '</div>'
       + (!ST.review && !ST.submitted
           ? '<div style="display:flex;gap:10px;margin-top:16px">'

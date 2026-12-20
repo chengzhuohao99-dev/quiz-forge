@@ -72,6 +72,10 @@
 | ![导航](docs/screenshots/navigator.png) | ![错题本](docs/screenshots/wrongbook.png) |
 
 ![手机](docs/screenshots/mobile.png)
+| **回看题号四色标识**（蓝=对 / 红=错 / 绿底=不确定 / 红边+绿底=错+不确定） |
+|---|
+| ![review](docs/screenshots/review-colors.png) |
+
 
 
 ## 在线体验

@@ -262,14 +262,22 @@
   .legend{display:flex;gap:12px;align-items:center;font-size:12px;color:var(--sub);margin-bottom:12px;flex-wrap:wrap}
   .legend .d{display:inline-block;width:14px;height:14px;border-radius:4px;border:1.5px solid var(--line);margin-right:4px;vertical-align:-2px}
   .legend .d.done{background:var(--brand-soft);border-color:var(--brand)}
+  .legend .d.right{background:var(--brand-soft);border-color:var(--brand)}
+  .legend .d.wrong{background:var(--bad-soft);border-color:var(--bad)}
   .legend .d.flag{border-color:var(--gold);box-shadow:inset 0 -3px 0 var(--gold)}
-  .legend .d.cur{background:var(--brand);border-color:var(--brand)}
+  .legend .d.flaggreen{background:var(--ok-soft);border-color:var(--ok)}
+  .legend .d.wronggreen{background:var(--ok-soft);border-color:var(--bad)}
+  .legend .d.cur{background:transparent;border-color:var(--line);outline:2px solid var(--text);outline-offset:1px}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:8px}
   .gcell{border:1.5px solid var(--line);border-radius:9px;padding:9px 0;text-align:center;font-size:13px;
     cursor:pointer;background:transparent;color:var(--text);font-weight:700}
   .gcell.done{background:var(--brand-soft);border-color:var(--brand);color:var(--brand)}
-  .gcell.flag{border-color:var(--gold);box-shadow:inset 0 -3px 0 var(--gold)}
-  .gcell.cur{background:var(--brand);border-color:var(--brand);color:#fff}
+  .gcell.right{background:var(--brand-soft);border-color:var(--brand);color:var(--brand)}
+  .gcell.wrong{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+  .gcell.flag{background:var(--ok-soft);border-color:var(--ok)}
+  .gcell.right.flag{background:var(--ok-soft);border-color:var(--brand);color:var(--brand)}
+  .gcell.wrong.flag{background:var(--ok-soft);border-color:var(--bad);color:var(--bad)}
+  .gcell.cur{outline:2px solid var(--text);outline-offset:1px}
 
   .stobox{margin:14px 0 2px;font-size:12.8px;line-height:1.6;border-radius:12px;padding:10px 13px;
     border:1px solid var(--line);background:var(--card);color:var(--sub)}
