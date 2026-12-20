@@ -43,12 +43,13 @@
 
 ## 在线体验
 
-仓库里带了一个 5 题的示例页（docs/demo.html）。在仓库 Settings → Pages 选择 main 分支 / root 目录发布后，即可用浏览器直接打开：
+仓库根目录的 index.html 就是 5 题示例页（docs/demo.html 为同一份副本）。
 
-`
-https://chengzhuohao99-dev.github.io/quiz-forge/docs/demo.html
-`
-
+- **GitHub Pages**：仓库 Settings → Pages → Source 选 main / 
+oot → Save，等约 1 分钟后访问
+  https://chengzhuohao99-dev.github.io/quiz-forge/
+- **不部署也能玩**：下载 index.html 双击打开（数据全部内嵌，离线可用）
+- **要一个能发微信的链接**：下载 docs/deploy.zip 拖到 [netlify.com/drop](https://app.netlify.com/drop)，几秒得到 https://xxx.netlify.app，微信里发链接即可打开
 ## 一键安装（任选一个 AI 工具）
 
 `SKILL.md` 是通用技能格式，DSH、Claude Code、Codex 等都能直接加载。装到对应目录即可被"随时调用"。
