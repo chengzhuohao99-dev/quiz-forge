@@ -13,6 +13,7 @@ index.html
 !index.html
 shuati.html
 *.zip
+!docs/deploy.zip
 
 # 棰樺簱鍘熶欢锛堝彲鑳藉惈涓汉璧勬枡锛屼笉鍏ュ簱锛?
 *.docx
