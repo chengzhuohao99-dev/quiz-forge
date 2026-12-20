@@ -38,6 +38,15 @@
 
 ![手机](docs/screenshots/mobile.png)
 
+
+## 在线体验
+
+仓库里带了一个 5 题的示例页（docs/demo.html）。在仓库 Settings → Pages 选择 main 分支 / root 目录发布后，即可用浏览器直接打开：
+
+`
+https://chengzhuohao99-dev.github.io/quiz-forge/docs/demo.html
+`
+
 ## 快速开始
 
 需要 Python 3.9+（只用标准库 + `python-docx`，读 PDF 再装 `pypdf`）。
