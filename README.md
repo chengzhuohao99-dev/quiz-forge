@@ -1,0 +1,138 @@
+# quiz-forge · 刷题工坊
+
+> 把一份题库文件，变成能刷的网页：**一次生成、离线可用、手机也能刷**。
+
+[![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+一个面向学生的题库转换器 + 单文件刷题程序。给它 `题库.docx`，它给你一个双击就能做的刷题网页（数据全部内嵌，没有任何依赖、不需要服务器、不需要联网）。
+
+![首页](docs/screenshots/home.png)
+
+## 为什么好用
+
+- **单文件**：一个 `.html` 装下全部题目和逻辑，发给同学、拖到手机都能用
+- **不糊弄**：选项可以打乱，但判分按「选项内容」反查，答案永远不会错
+- **真能复盘**：待刷错题 / 历史错题 / 不确定，三本分开；刷对只从待刷移出，历史永久留着
+- **两套作答节奏**：即时判分（边做边看）／交卷后统一批改（模拟考试）
+- **手机友好**：`index.html` + `启动手机刷题.bat`，同一 WiFi 手机浏览器直接刷
+
+## 功能一览
+
+| 类别 | 能力 |
+|---|---|
+| 选题 | 按章节整章勾选 / 按作业单勾；刷多少题（全部·50·100·200·自定义）；**按顺序 or 随机抽取**；顺序模式可设**起始题号** |
+| 作答 | 单选/多选/判断自动适配；选项乱序（可关，默认开）；即时判分或**交卷后统一批改**；题号导航（已答/未答/不确定/当前）；上一题；键盘 A–D + Enter |
+| 复盘 | 结果页正确率与按原卷分值计分；错题回顾；**查看本次全部题目**（只读回看）；重做错题；按单选/多选/判断分布 |
+| 三本错题 | 待刷（刷对即移出）/ 历史（永久，可单删、可清空）/ 不确定（🚩 一键标记），可多选来源混合抽题 |
+| 其他 | 收藏题目并单独刷；本地存储自检（file:// 能否记住进度一目了然）；深浅色跟随系统；全中文界面 |
+
+## 截图
+
+| 选题（章节 + 题数 + 出题方式 + 起点） | 作答（交卷后批改） |
+|---|---|
+| ![选题](docs/screenshots/select.png) | ![作答](docs/screenshots/quiz.png) |
+
+| 题号导航（含不确定筛选） | 错题本（历史可删） |
+|---|---|
+| ![导航](docs/screenshots/navigator.png) | ![错题本](docs/screenshots/wrongbook.png) |
+
+![手机](docs/screenshots/mobile.png)
+
+## 快速开始
+
+需要 Python 3.9+（只用标准库 + `python-docx`，读 PDF 再装 `pypdf`）。
+
+```bash
+cd templates
+
+# 1) 题库 → JSON
+python parse_qbank.py "../题库.docx" qbank.json
+#    PDF 题库：python parse_qbank.py "../题库.pdf" qbank.json --merge
+
+# 2) 生成单文件网页（自动同时产出 index.html / shuati.html）
+python build.py --qbank qbank.json --out "刷题.html"
+
+# 3) 自检（题目字段、选项乱序判分、交卷批改）
+python selftest.py "刷题.html"
+```
+
+一步到位：`python build.py --src "题库.docx" --out "刷题.html"`
+
+产物：
+
+| 文件 | 用途 |
+|---|---|
+| `刷题.html` | 电脑双击打开 |
+| `index.html` | 局域网 `http://电脑IP:8000/` 访问 |
+| `shuati.html` | 微信「文件传输助手」发手机用 |
+| `启动手机刷题.bat` | 双击起本地服务，窗口里列出手机可用地址 |
+| `刷题-上传部署.zip` | 拖到 netlify.com/drop 即得 https 链接 |
+
+## 支持的题库格式
+
+```
+ 1.(3.4分) 多选题  衡量电能质量的标准有（ ） A  电压  B  频率  C  波形  D  功率  参考答案： A B C
+ 2.(1.8分) 单选题  世界上最早出售电力的工厂是（ ）。 A  旧金山试验电厂  B  珍珠街电厂 …  参考答案： A
+ 8.(1分) 判断题  二次设备是承担低电压、大电流的设备。（） A) 正确 B) 错误 参考答案： B
+
+绪论（第一次作业）      ← 非题目行 = 章节/作业标题
+```
+
+- 选项支持 A–H（六选项多选题也 OK）
+- 答案支持全角/半角冒号、答案含空格
+- 格式详见 `examples/sample-format.txt`，解析结果示例见 `examples/sample.qbank.json`
+
+## 作为 AI Skill 安装
+
+仓库根目录的 `SKILL.md` 就是一份可被 AI 直接加载的技能说明（含功能矩阵、实现要点、验证断言、12 条踩坑、迭代升级流程）。
+
+```bash
+# Windows
+git clone https://github.com/<your-name>/quiz-forge.git "%USERPROFILE%\.agents\skills\quiz-forge"
+
+# macOS / Linux
+git clone https://github.com/<your-name>/quiz-forge.git ~/.agents/skills/quiz-forge
+```
+
+装好后对 AI 说：**「用 quiz-forge 把这个题库做成刷题网页」**，它会读 `SKILL.md`、跑上面三条命令，产出同款页面。
+
+## 目录结构
+
+```
+quiz-forge/
+├─ SKILL.md                  # AI 技能说明（也当详细文档看）
+├─ templates/
+│  ├─ template.html          # HTML 骨架 + 全部 CSS（__DATA__ / __JS__ 占位）
+│  ├─ app.js                 # 前端逻辑：状态机、order 判分、错题本、导航、交卷
+│  ├─ parse_qbank.py         # 题库 docx/pdf → qbank.json
+│  ├─ build.py               # 合成单文件 html（并复制 index/shuati）
+│  ├─ selftest.py            # 静态 + 无头浏览器动态自检
+│  └─ 启动手机刷题.bat         # 局域网起服务给手机
+├─ examples/                 # 格式样例与解析结果样例
+├─ docs/screenshots/         # 截图
+└─ LICENSE
+```
+
+## 手机怎么刷（三种，按省事程度）
+
+1. **微信发文件**：把 `shuati.html` 发到「文件传输助手」→ 安卓「用其他应用打开 → Chrome」；iPhone「存储到文件 → 共享 → Safari」
+2. **同一 WiFi**：双击 `启动手机刷题.bat`，手机浏览器打开窗口里显示的 `http://电脑IP:8000/`（校园网/公司网可能禁止设备互访）
+3. **公网链接**：`刷题-上传部署.zip` 拖到 [netlify.com/drop](https://app.netlify.com/drop)，几秒得到 `https://xxx.netlify.app`，微信里发给自己点开即可
+
+## 常见问题
+
+**Q：手机上打开后错题本不保存？**
+`file://` 方式在部分浏览器（尤其 iOS Safari）禁止本地存储。页面首页有自检条：绿条＝可用，黄条＝不可用，换 http/https 打开即可。
+
+**Q：换了新题库，旧错题本对不上？**
+错题记录以「作业号-题号」为键。换题库后建议清一次浏览器数据，或换浏览器打开。
+
+**Q：选项被打乱会不会判错？**
+不会。每道题会生成「显示位置 → 原始选项」映射，判分和「正确答案」展示都按内容反查。
+
+**Q：题库里有 6 个选项的题？**
+支持 A–H，解析、渲染、键盘都覆盖。
+
+## License
+
+[MIT](LICENSE) · 题库内容版权归原作者/学校所有，本仓库只提供转换工具。

@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# 生成物
+__selftest__*
+*.tmp
+*qbank.json
+!examples/sample.qbank.json
+*刷题.html
+index.html
+shuati.html
+*.zip
+
+# 题库原件（可能含个人资料，不入库）
+*.docx
+*.pdf
+*.xls
+*.xlsx
+
+# 系统
+.DS_Store
+Thumbs.db
+desktop.ini

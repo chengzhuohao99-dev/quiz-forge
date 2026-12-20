@@ -1,0 +1,1052 @@
+(function(){
+  "use strict";
+  var DATA = JSON.parse(document.getElementById('qbank').textContent);
+  var G = DATA.groups, ALL = [], QMAP = {};
+  for (var gi = 0; gi < G.length; gi++){
+    var g = G[gi];
+    for (var qi = 0; qi < g.questions.length; qi++){
+      var q = g.questions[qi];
+      var item = {q:q, gid:g.id, chapter:g.chapter, session:g};
+      ALL.push(item); QMAP[q.id] = item;
+    }
+  }
+
+  var LS = 'dqkt-v3', LS_OLD = 'dqkt-v2';
+  var ST = {
+    view: 'home', tab: 'todo', mode: 'normal',
+    sel: {}, pickMode: 'random', startAt: 1, shuffleOpts: true, limit: null, paperMode: true,
+    queue: [], pos: 0, ans: [], submitted: false, review: false,
+    log: [], clearedTip: false, navOpen: false, unsureOnly: false,
+    src: { todo: true, history: false, unsure: false },
+    store: { wrongHistory: {}, wrongTodo: {}, fav: {}, unsure: {} }
+  };
+
+  function save(){
+    try{
+      localStorage.setItem(LS, JSON.stringify({
+        sel: ST.sel, pickMode: ST.pickMode, startAt: ST.startAt, shuffleOpts: ST.shuffleOpts, limit: ST.limit,
+        paperMode: ST.paperMode, src: ST.src,
+        wrongHistory: ST.store.wrongHistory, wrongTodo: ST.store.wrongTodo,
+        fav: ST.store.fav, unsure: ST.store.unsure
+      }));
+    }catch(e){}
+  }
+  function load(){
+    try{
+      var raw = localStorage.getItem(LS) || localStorage.getItem(LS_OLD) || '{}';
+      var d = JSON.parse(raw);
+      if (d.sel && typeof d.sel === 'object') ST.sel = d.sel;
+      if (d.pickMode === 'order' || d.pickMode === 'random') ST.pickMode = d.pickMode;
+      else if (typeof d.shuffle === 'boolean') ST.pickMode = d.shuffle ? 'random' : 'order';
+      if (d.startAt > 0) ST.startAt = d.startAt;
+      if (typeof d.shuffleOpts === 'boolean') ST.shuffleOpts = d.shuffleOpts;
+      if (typeof d.paperMode === 'boolean') ST.paperMode = d.paperMode;
+      if (d.limit && d.limit > 0) ST.limit = d.limit;
+      if (d.src && typeof d.src === 'object') ST.src = d.src;
+      if (d.wrongHistory) ST.store.wrongHistory = d.wrongHistory;
+      if (d.wrongTodo) ST.store.wrongTodo = d.wrongTodo;
+      if (d.fav) ST.store.fav = d.fav;
+      if (d.unsure) ST.store.unsure = d.unsure;
+    }catch(e){}
+  }
+  load();
+
+  var view = document.getElementById('view');
+  var bar = document.getElementById('bar');
+  var subtitle = document.getElementById('subtitle');
+  var btnBack = document.getElementById('btnBack');
+  var logo = document.getElementById('logo');
+
+  function esc(s){
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  function typeName(t){ return t === '多选题' ? '多选题' : (t === '判断题' ? '判断题' : '单选题'); }
+  function letters(a){ return a ? a.split('') : []; }
+  function sameSet(a, b){
+    if (a.length !== b.length) return false;
+    return a.slice().sort().join('') === b.slice().sort().join('');
+  }
+  function shuffleArr(arr){
+    for (var i = arr.length - 1; i > 0; i--){
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    return arr;
+  }
+  function dispLetter(i){ return String.fromCharCode(65 + i); }
+  function fmtDate(ts){
+    if (!ts) return '—';
+    var d = new Date(ts);
+    function p(n){ return (n < 10 ? '0' : '') + n; }
+    return (d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function storageOK(){
+    try{
+      var k = '__dqkt_probe__';
+      localStorage.setItem(k, '1');
+      localStorage.removeItem(k);
+      return true;
+    }catch(e){ return false; }
+  }
+  function flash(msg){
+    var d = document.createElement('div');
+    d.textContent = msg;
+    d.style.cssText = 'position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#111;color:#fff;'
+      + 'padding:9px 16px;border-radius:999px;font-size:13.5px;z-index:99;opacity:.94';
+    document.body.appendChild(d);
+    setTimeout(function(){ d.remove(); }, 1500);
+  }
+
+  /* ---------- 统计/列表 ---------- */
+  function selCount(){
+    var n = 0, q = 0, chs = {};
+    for (var i = 0; i < G.length; i++){
+      if (ST.sel[G[i].id]) { n++; q += G[i].count; chs[G[i].chapter] = 1; }
+    }
+    return { sessions:n, questions:q, chapters:Object.keys(chs).length };
+  }
+  function idsBy(map){
+    var out = [];
+    for (var id in map) if (QMAP[id]) out.push(id);
+    out.sort(function(a,b){
+      var x = (ST.store.wrongHistory[a] || {}), y = (ST.store.wrongHistory[b] || {});
+      var xa = (ST.store.unsure[a] || {}).last || x.last || 0;
+      var ya = (ST.store.unsure[b] || {}).last || y.last || 0;
+      return ya - xa;
+    });
+    return out;
+  }
+  function todoIds(){ return idsBy(ST.store.wrongTodo); }
+  function historyIds(){ return idsBy(ST.store.wrongHistory); }
+  function unsureIds(){ return idsBy(ST.store.unsure); }
+  function favIds(){
+    var out = [];
+    for (var id in ST.store.fav) if (QMAP[id]) out.push(id);
+    out.sort(function(a,b){ return (ST.store.fav[b] || 0) - (ST.store.fav[a] || 0); });
+    return out;
+  }
+  function toggleFav(qid){
+    if (ST.store.fav[qid]) delete ST.store.fav[qid]; else ST.store.fav[qid] = Date.now();
+    save();
+  }
+  function markUnsure(q){
+    var u = ST.store.unsure[q.id];
+    if (!u) u = ST.store.unsure[q.id] = { times:0, first:Date.now(), last:Date.now() };
+    u.times = (u.times || 0) + 1;
+    u.last = Date.now();
+    save();
+  }
+
+  /* ---------- 首页 ---------- */
+  function renderHome(){
+    ST.view = 'home';
+    subtitle.textContent = '错题本 · 不确定 · 收藏 · 乱序刷题';
+    btnBack.style.display = 'none';
+    var tN = todoIds().length, hN = historyIds().length, fN = favIds().length, uN = unsureIds().length;
+    var html = '<div class="hero"><h1>电气设备题库</h1><p>'
+      + DATA.meta.sessions + ' 次作业 · ' + DATA.meta.chapters + ' 个章节 · 共 ' + DATA.meta.total + ' 题</p></div>';
+    html += '<div class="stats">'
+      + '<div class="stat"><b>' + DATA.meta.total + '</b><span>题目总数</span></div>'
+      + '<div class="stat"><b>' + tN + '</b><span>待刷错题</span></div>'
+      + '<div class="stat"><b>' + uN + '</b><span>不确定</span></div>'
+      + '<div class="stat"><b>' + fN + '</b><span>已收藏</span></div></div>';
+    var sOK = storageOK();
+    html += '<div class="stobox ' + (sOK ? 'ok' : 'bad') + '">'
+      + (sOK
+          ? '✅ 本地记录可用：错题本、不确定、收藏、进度都会保存在这台设备这个浏览器里（清浏览器数据会丢）'
+          : '⚠️ 当前打开方式（' + location.protocol + '）不允许本地存储：可以做题，但错题本/收藏/进度不会保存。'
+            + '请改用「怎么发到手机上刷？」里的方法二（局域网网址）或方法三（https 链接）打开')
+      + '</div>';
+    html += '<div class="menu">'
+      + '<button class="mcard" data-go="select"><div class="mi">📋</div>'
+      +   '<div><b>按章节 / 作业刷题</b><small>选章节定题数，随机抽题乱序刷</small></div>'
+      +   '<div class="cnt">' + DATA.meta.total + ' 题</div></button>'
+      + '<button class="mcard red" data-go="wrong"><div class="mi">📕</div>'
+      +   '<div><b>错题本</b><small>待刷 ' + tN + ' · 历史 ' + hN + ' · 不确定 ' + uN + '</small></div>'
+      +   '<div class="cnt"><b>' + tN + '</b></div></button>'
+      + '<button class="mcard gold" data-go="fav"><div class="mi">⭐</div>'
+      +   '<div><b>我的收藏</b><small>收藏的题目可随时单独刷</small></div>'
+      +   '<div class="cnt"><b>' + fN + '</b></div></button>'
+      + '</div>';
+    html += '<details class="mobile-tip"><summary>怎么发到手机上刷？</summary>'
+      + '<div><b>方法一（推荐，随时能刷）</b>：把这个文件 <b>shuati.html</b> 发到微信「文件传输助手」——'
+      + '安卓手机点开文件 → 右上「…」→ 用其他应用打开 → 选 Chrome / Edge；'
+      + 'iPhone 点开文件 → 右上「…」→ 存储到「文件」→ 在文件 App 里长按它 → 共享 → 用 Safari 打开。'
+      + '<br><b>方法二（同一 WiFi）</b>：双击电脑上的 <b>启动手机刷题.bat</b>（黑窗口别关），'
+      + '手机浏览器打开窗口里显示的 <b>http://电脑IP:8000/</b>。'
+      + '<br><b>方法三（公网链接）</b>：把同目录的 <b>刷题-上传部署.zip</b> 拖到 netlify.com/drop，'
+      + '几秒后得到 https 链接，微信里发给自己点开即可（不依赖电脑）。'
+      + '<br>进度、错题本存在各自浏览器里，手机和电脑分别记录。</div></details>';
+    view.innerHTML = html;
+    view.querySelectorAll('.mcard').forEach(function(el){
+      el.addEventListener('click', function(){
+        var go = el.getAttribute('data-go');
+        if (go === 'select') renderSelect();
+        else if (go === 'wrong') { ST.tab = 'todo'; renderWrong(); }
+        else renderFav();
+      });
+    });
+    bar.innerHTML = '';
+  }
+
+  /* ---------- 选章节/作业 ---------- */
+  function renderSelect(){
+    ST.view = 'select';
+    subtitle.textContent = '按章节 / 作业选择，可随机抽题';
+    btnBack.style.display = '';
+    var html = '<div class="hero"><h1>选要刷的内容</h1>'
+      + '<p>点章节可整章选中，也可以只勾某几次作业；设定题数会从已选范围里随机抽题。'
+      + '共 ' + DATA.meta.sessions + ' 次作业 · ' + DATA.meta.total + ' 题 · ' + DATA.meta.chapters + ' 个章节。</p></div>';
+    html += '<div class="toolbar">'
+      + '<button class="btn sm sec" data-act="all">全选全部</button>'
+      + '<button class="btn sm sec" data-act="none">清空选择</button>'
+      + '<div class="sp"></div>'
+      + '<label class="switch sm' + (ST.shuffleOpts ? ' on' : '') + '" id="swopt">'
+      + '<span class="track"></span><span>打乱选项</span></label>'
+      + '<label class="switch sm' + (ST.paperMode ? ' on' : '') + '" id="swpaper">'
+      + '<span class="track"></span><span>交卷后批改</span></label>'
+      + '</div>';
+    html += '<div class="quickbar"><span class="qlabel">刷多少题</span>'
+      + '<button class="chip' + (!ST.limit ? ' on' : '') + '" data-q="0">全部</button>'
+      + '<button class="chip' + (ST.limit === 50 ? ' on' : '') + '" data-q="50">50 题</button>'
+      + '<button class="chip' + (ST.limit === 100 ? ' on' : '') + '" data-q="100">100 题</button>'
+      + '<button class="chip' + (ST.limit === 200 ? ' on' : '') + '" data-q="200">200 题</button>'
+      + '<label class="limit">自定义 <input id="lim" type="number" min="1" max="' + DATA.meta.total + '" placeholder="题数"> 题</label>'
+      + '</div>';
+    html += '<div class="quickbar"><span class="qlabel">出题方式</span>'
+      + '<span class="seg">'
+      + '<button class="segbtn' + (ST.pickMode === 'order' ? ' on' : '') + '" data-pick="order">按顺序</button>'
+      + '<button class="segbtn' + (ST.pickMode === 'random' ? ' on' : '') + '" data-pick="random">随机抽取</button>'
+      + '</span>'
+      + '<span class="hint-inline">' + (ST.pickMode === 'order'
+          ? '按题库原顺序往后取'
+          : '从所选范围随机抽题，顺序随机打乱') + '</span>'
+      + '</div>';
+    var chs = [];
+    for (var ci = 0; ci < G.length; ci++){
+      if (ST.sel[G[ci].id] && chs.indexOf(G[ci].chapter) < 0) chs.push(G[ci].chapter);
+    }
+    var singleCh = chs.length === 1 ? chs[0] : '';
+    html += '<div class="quickbar"><span class="qlabel">起始位置</span>'
+      + (ST.pickMode === 'order'
+          ? '<label class="limit">从第 <input id="startAt" type="number" min="1" placeholder="1"> 题开始</label>'
+            + '<span class="hint-inline">' + (singleCh
+                ? '当前章节：' + esc(singleCh) + '（按所选内容的顺序数，留空＝第 1 题）'
+                : (chs.length ? '选了 ' + chs.length + ' 个章节，按所选范围整体顺序数' : '')) + '</span>'
+          : '<span class="hint-inline">随机抽取模式不设起点；点「按顺序」才能选从第几题开始</span>')
+      + '</div>';
+
+    var byChapter = {}, order = [];
+    for (var i = 0; i < G.length; i++){
+      var g = G[i];
+      if (!byChapter[g.chapter]) { byChapter[g.chapter] = { idx:g.chapterIndex, list:[] }; order.push(g.chapter); }
+      byChapter[g.chapter].list.push(g);
+    }
+    for (var oi = 0; oi < order.length; oi++){
+      var c = order[oi], item = byChapter[c], total = 0, onN = 0;
+      for (var k = 0; k < item.list.length; k++){
+        total += item.list[k].count;
+        if (ST.sel[item.list[k].id]) onN++;
+      }
+      var chState = onN === 0 ? '' : (onN === item.list.length ? ' on' : ' half');
+      html += '<section class="chapter"><div class="ch-head' + chState + '" data-ch="' + esc(c) + '">'
+           + '<div class="cb">' + (onN === item.list.length ? '✓' : '') + '</div>'
+           + '<div class="ch-idx">' + item.idx + '</div>'
+           + '<div class="ch-name">' + esc(c) + '</div>'
+           + '<div class="ch-meta">' + item.list.length + ' 次作业 · ' + total + ' 题</div></div>';
+      for (var j = 0; j < item.list.length; j++){
+        var gg = item.list[j], on = !!ST.sel[gg.id];
+        var tt = {单选题:0, 多选题:0, 判断题:0};
+        for (var z = 0; z < gg.questions.length; z++) tt[gg.questions[z].type]++;
+        html += '<div class="sess' + (on ? ' on' : '') + '" data-gid="' + gg.id + '">'
+             + '<div class="cb">' + (on ? '✓' : '') + '</div>'
+             + '<div class="sess-main">'
+             +   '<div class="sess-t">第 ' + gg.id + ' 次作业'
+             +     (gg.hw ? '<span class="pill">' + esc(gg.hw) + '</span>' : '') + '</div>'
+             +   '<div class="sess-s">所属章节：' + esc(gg.chapter) + '　·　单选 ' + tt['单选题']
+             +     ' / 多选 ' + tt['多选题'] + ' / 判断 ' + tt['判断题'] + '</div></div>'
+             + '<div class="sess-n">共 <b>' + gg.count + '</b> 题</div></div>';
+      }
+      html += '</section>';
+    }
+    view.innerHTML = html;
+
+    view.querySelectorAll('.sess').forEach(function(el){
+      el.addEventListener('click', function(){
+        var gid = el.getAttribute('data-gid');
+        if (ST.sel[gid]) delete ST.sel[gid]; else ST.sel[gid] = true;
+        save(); renderSelect();
+      });
+    });
+    view.querySelector('[data-act="all"]').addEventListener('click', function(){
+      for (var i = 0; i < G.length; i++) ST.sel[G[i].id] = true;
+      save(); renderSelect();
+    });
+    view.querySelector('[data-act="none"]').addEventListener('click', function(){
+      ST.sel = {}; save(); renderSelect();
+    });
+    view.querySelector('#swopt').addEventListener('click', function(){
+      ST.shuffleOpts = !ST.shuffleOpts; save(); renderSelect();
+    });
+    view.querySelector('#swpaper').addEventListener('click', function(){
+      ST.paperMode = !ST.paperMode; save(); renderSelect();
+    });
+    view.querySelectorAll('.ch-head').forEach(function(el){
+      el.addEventListener('click', function(){
+        var ch = el.getAttribute('data-ch'), list = [];
+        for (var i = 0; i < G.length; i++) if (G[i].chapter === ch) list.push(G[i]);
+        var on = 0;
+        for (var j = 0; j < list.length; j++) if (ST.sel[list[j].id]) on++;
+        var allOn = (on === list.length);
+        for (var k = 0; k < list.length; k++){
+          if (allOn) delete ST.sel[list[k].id]; else ST.sel[list[k].id] = true;
+        }
+        save(); renderSelect();
+      });
+    });
+    view.querySelectorAll('.chip').forEach(function(el){
+      el.addEventListener('click', function(){
+        var q = parseInt(el.getAttribute('data-q'), 10);
+        ST.limit = q > 0 ? q : null;
+        save(); renderSelect();
+      });
+    });
+    view.querySelectorAll('[data-pick]').forEach(function(el){
+      el.addEventListener('click', function(){
+        ST.pickMode = el.getAttribute('data-pick');
+        save(); renderSelect();
+      });
+    });
+    var sa = view.querySelector('#startAt');
+    if (sa){
+      if (ST.startAt > 1) sa.value = ST.startAt;
+      sa.addEventListener('input', function(){
+        var v = parseInt(sa.value, 10);
+        ST.startAt = (v > 0) ? v : 1;
+        save(); renderBar();
+      });
+    }
+    var lim = view.querySelector('#lim');
+    if (lim){
+      if (ST.limit) lim.value = ST.limit;
+      lim.addEventListener('input', function(){
+        var v = parseInt(lim.value, 10);
+        ST.limit = (v > 0) ? v : null;
+        save();
+        view.querySelectorAll('.chip').forEach(function(c){
+          var q = parseInt(c.getAttribute('data-q'), 10);
+          var on = (q === 0 && !ST.limit) || (q > 0 && ST.limit === q);
+          c.classList.toggle('on', on);
+        });
+        renderBar();
+      });
+    }
+    renderBar();
+  }
+
+  function renderBar(){
+    if (ST.view !== 'select'){ bar.innerHTML = ''; return; }
+    var c = selCount();
+    var afterStart = (ST.pickMode === 'order') ? Math.max(0, c.questions - Math.max(0, ST.startAt - 1)) : c.questions;
+    var willQ = ST.limit ? Math.min(ST.limit, afterStart) : afterStart;
+    var modeTxt = ST.pickMode === 'order' ? '按顺序' : '随机抽取';
+    bar.innerHTML = '<div class="bar-in">'
+      + '<div class="bar-info">已选 <b>' + c.chapters + '</b> 个章节 · <b>' + c.sessions + '</b> 次作业 · 共 <b>'
+      + c.questions + '</b> 题<br>本次 <b>' + modeTxt + '</b>'
+      + (ST.pickMode === 'order' && ST.startAt > 1
+          ? '（从第 ' + ST.startAt + ' 题开始' + (afterStart === 0 ? '，已超出范围' : '，剩 ' + afterStart + ' 题') + '）'
+          : '')
+      + (willQ ? ' 取 <b>' + willQ + '</b> 题' : '')
+      + '</div>'
+      + '<button class="btn" id="go"' + (willQ ? '' : ' disabled') + '>'
+      + (willQ ? '开始刷 ' + willQ + ' 题' : '没有题目') + '</button></div>';
+    var go = bar.querySelector('#go');
+    if (go) go.addEventListener('click', startNormal);
+  }
+
+  /* ---------- 错题本 ---------- */
+  function renderWrong(){
+    ST.view = 'wrong';
+    subtitle.textContent = '错题本 · 答对后只从待刷移除';
+    btnBack.style.display = '';
+    var tIds = todoIds(), hIds = historyIds(), uIds = unsureIds();
+    var ids = ST.tab === 'todo' ? tIds : (ST.tab === 'history' ? hIds : uIds);
+    var html = '<div class="hero" style="padding-top:14px"><h1>错题本</h1>'
+      + '<p>刷对一道错题后，它只从「待刷」消失，「历史」里永久保留；不确定的题单独存一栏。</p></div>';
+    html += '<div class="tabs">'
+      + '<button class="tab' + (ST.tab === 'todo' ? ' on' : '') + '" data-tab="todo">待刷 ' + tIds.length + '</button>'
+      + '<button class="tab' + (ST.tab === 'history' ? ' on' : '') + '" data-tab="history">历史 ' + hIds.length + '</button>'
+      + '<button class="tab' + (ST.tab === 'unsure' ? ' on' : '') + '" data-tab="unsure">不确定 ' + uIds.length + '</button>'
+      + '</div>';
+    html += '<div class="toolbar" style="margin-top:2px">'
+      + '<span class="seg">'
+      + '<button class="segbtn' + (ST.pickMode === 'order' ? ' on' : '') + '" data-pick="order">按顺序</button>'
+      + '<button class="segbtn' + (ST.pickMode === 'random' ? ' on' : '') + '" data-pick="random">随机抽取</button>'
+      + '</span>'
+      + '<label class="switch sm' + (ST.shuffleOpts ? ' on' : '') + '" id="swopt">'
+      + '<span class="track"></span><span>打乱选项</span></label>'
+      + '<label class="switch sm' + (ST.paperMode ? ' on' : '') + '" id="swpaper">'
+      + '<span class="track"></span><span>交卷后批改</span></label>'
+      + (ST.tab === 'history' && hIds.length
+          ? '<button class="btn sm sec" id="clearHist" style="margin-left:auto">清空历史</button>' : '')
+      + '</div>';
+    if (ST.pickMode === 'order'){
+      var curCh = '', chSet = {};
+      for (var ci2 = 0; ci2 < ids.length; ci2++){
+        var cc = QMAP[ids[ci2]].chapter;
+        if (!chSet[cc]) chSet[cc] = 1;
+      }
+      var chArr = Object.keys(chSet);
+      curCh = chArr.length === 1 ? chArr[0] : '';
+      html += '<div class="quickbar"><span class="qlabel">起始位置</span>'
+        + '<label class="limit">从' + (curCh ? '《' + esc(curCh) + '》' : '本范围') + '第 '
+        + '<input id="startAt2" type="number" min="1" placeholder="1"> 题开始</label>'
+        + '<span class="hint-inline">' + (curCh ? '（按这 ' + ids.length + ' 题的入库顺序）' : '（选了 ' + chArr.length + ' 个章节，按整体顺序计）') + '</span>'
+        + '</div>';
+    }
+
+    if (!ids.length){
+      var tips = {
+        todo: ['待刷错题本是空的', '刷题时答错或跳过的题会自动进来'],
+        history: ['历史错题本是空的', '答错过的题会永久记在这里'],
+        unsure: ['还没有不确定题', '做题时点「🚩 不确定」就会记在这里，交卷后也能回看']
+      };
+      html += '<div class="empty"><b>' + tips[ST.tab][0] + '</b>' + tips[ST.tab][1] + '</div>';
+    } else {
+      for (var i = 0; i < ids.length; i++){
+        var id = ids[i], it = QMAP[id], q = it.q;
+        var h = ST.store.wrongHistory[id] || {}, u = ST.store.unsure[id] || {};
+        var inTodo = !!ST.store.wrongTodo[id], fav = !!ST.store.fav[id];
+        html += '<div class="qitem"><div class="qi-main"><div class="qi-t">' + esc(q.stem) + '</div>'
+          + '<div class="qi-m"><span class="badge">第' + it.gid + '次</span>'
+          + '<span class="badge gray">' + typeName(q.type) + '</span>'
+          + (inTodo ? '<span class="badge bad">待刷</span>' : (h.wrong ? '<span class="badge ok">已过关</span>' : ''))
+          + (h.wrong ? '<span>错 ' + h.wrong + ' 次' + (h.cleared ? ' · 过关 ' + h.cleared + ' 次' : '') + '</span>' : '')
+          + (u.times ? '<span>不确定 ' + u.times + ' 次</span>' : '')
+          + '<span>' + fmtDate(u.last || h.last) + '</span></div></div>'
+          + (ST.tab === 'unsure'
+              ? '<button class="star" data-del="' + esc(id) + '" title="移出不确定">✕</button>'
+              : '<button class="star' + (fav ? ' on' : '') + '" data-fav="' + esc(id) + '" title="收藏">' + (fav ? '★' : '☆') + '</button>'
+                + '<button class="star" data-del="' + esc(id) + '" title="' + (ST.tab === 'history' ? '从历史错题本删除' : '移出待刷') + '">✕</button>')
+          + '</div>';
+      }
+    }
+    view.innerHTML = html;
+
+    view.querySelectorAll('.tab').forEach(function(el){
+      el.addEventListener('click', function(){
+        ST.tab = el.getAttribute('data-tab');
+        if (ST.tab === 'todo') ST.src.todo = true;
+        if (ST.tab === 'history') ST.src.history = true;
+        if (ST.tab === 'unsure') ST.src.unsure = true;
+        save(); renderWrong();
+      });
+    });
+    view.querySelectorAll('[data-fav]').forEach(function(el){
+      el.addEventListener('click', function(){ toggleFav(el.getAttribute('data-fav')); renderWrong(); });
+    });
+    view.querySelectorAll('[data-del]').forEach(function(el){
+      el.addEventListener('click', function(){
+        var id = el.getAttribute('data-del');
+        if (ST.tab === 'unsure'){
+          delete ST.store.unsure[id];
+        } else if (ST.tab === 'history'){
+          if (!confirm('从历史错题本里删除这道题？（不会影响收藏）')) return;
+          delete ST.store.wrongHistory[id];
+          delete ST.store.wrongTodo[id];
+        } else {
+          delete ST.store.wrongTodo[id];
+        }
+        save(); renderWrong();
+      });
+    });
+    var ch = view.querySelector('#clearHist');
+    if (ch) ch.addEventListener('click', function(){
+      if (!confirm('清空全部历史错题（' + historyIds().length + ' 题）？此操作不可撤销。')) return;
+      ST.store.wrongHistory = {};
+      ST.store.wrongTodo = {};
+      save(); renderWrong();
+    });
+    var sa2 = view.querySelector('#startAt2');
+    if (sa2){
+      if (ST.startAt > 1) sa2.value = ST.startAt;
+      sa2.addEventListener('input', function(){
+        var v = parseInt(sa2.value, 10);
+        ST.startAt = (v > 0) ? v : 1;
+        save();
+      });
+    }
+    view.querySelector('#swopt').addEventListener('click', function(){ ST.shuffleOpts = !ST.shuffleOpts; save(); renderWrong(); });
+    view.querySelectorAll('[data-pick]').forEach(function(el){
+      el.addEventListener('click', function(){ ST.pickMode = el.getAttribute('data-pick'); save(); renderWrong(); });
+    });
+    view.querySelector('#swpaper').addEventListener('click', function(){ ST.paperMode = !ST.paperMode; save(); renderWrong(); });
+
+    bar.innerHTML = '';
+    var pool = {};
+    if (ST.src.todo) tIds.forEach(function(x){ pool[x] = 1; });
+    if (ST.src.history) hIds.forEach(function(x){ pool[x] = 1; });
+    if (ST.src.unsure) uIds.forEach(function(x){ pool[x] = 1; });
+    var poolIds = Object.keys(pool);
+    var afterStart2 = (ST.pickMode === 'order') ? Math.max(0, poolIds.length - Math.max(0, ST.startAt - 1)) : poolIds.length;
+    var pickN = ST.limit ? Math.min(ST.limit, afterStart2) : afterStart2;
+    if (poolIds.length){
+      bar.innerHTML = '<div class="bar-in">'
+        + '<div class="bar-info">抽题范围：待刷 ' + (ST.src.todo ? tIds.length : 0)
+        + ' + 历史 ' + (ST.src.history ? hIds.length : 0)
+        + ' + 不确定 ' + (ST.src.unsure ? uIds.length : 0)
+        + ' = <b>' + poolIds.length + '</b> 题<br>本次 <b>'
+        + (ST.pickMode === 'order' ? '按顺序' : '随机抽取') + '</b>'
+        + (ST.pickMode === 'order' && ST.startAt > 1 ? '（从第 ' + ST.startAt + ' 题开始）' : '')
+        + ' ' + pickN + ' 题</div>'
+        + '<button class="btn" id="go">' + ('开刷 ' + pickN + ' 题') + '</button></div>';
+      bar.querySelector('#go').addEventListener('click', function(){ startWrongPool(poolIds); });
+    } else {
+      bar.innerHTML = '<div class="bar-in"><div class="bar-info">还没有勾选抽题来源：勾上「待刷 / 历史 / 不确定」任意一项即可开刷</div></div>';
+    }
+    // 抽题来源复选与题数选择放在列表上方（仅在 pages 顶部渲染）
+    var srcbar = document.createElement('div');
+    srcbar.className = 'srcbar';
+    srcbar.innerHTML = '<span class="qlabel">抽题来源</span>'
+      + '<label class="srcchk' + (ST.src.todo ? ' on' : '') + '" data-src="todo">待刷 ' + tIds.length + '</label>'
+      + '<label class="srcchk' + (ST.src.history ? ' on' : '') + '" data-src="history">历史 ' + hIds.length + '</label>'
+      + '<label class="srcchk' + (ST.src.unsure ? ' on' : '') + '" data-src="unsure">不确定 ' + uIds.length + '</label>'
+      + '<span class="quickbar" style="margin:0"><span class="qlabel">随机抽</span>'
+      + '<button class="chip' + (!ST.limit ? ' on' : '') + '" data-q="0">全部</button>'
+      + '<button class="chip' + (ST.limit === 20 ? ' on' : '') + '" data-q="20">20</button>'
+      + '<button class="chip' + (ST.limit === 50 ? ' on' : '') + '" data-q="50">50</button>'
+      + '<label class="limit"><input id="lim2" type="number" min="1" placeholder="自定义"> 题</label></span>';
+    var anchor = view.querySelector('.toolbar');
+    anchor.parentNode.insertBefore(srcbar, anchor.nextSibling);
+    srcbar.querySelectorAll('[data-src]').forEach(function(el){
+      el.addEventListener('click', function(){
+        var k = el.getAttribute('data-src');
+        ST.src[k] = !ST.src[k];
+        save(); renderWrong();
+      });
+    });
+    srcbar.querySelectorAll('.chip').forEach(function(el){
+      el.addEventListener('click', function(){
+        var q = parseInt(el.getAttribute('data-q'), 10);
+        ST.limit = q > 0 ? q : null;
+        save(); renderWrong();
+      });
+    });
+    var lim2 = srcbar.querySelector('#lim2');
+    if (ST.limit) lim2.value = ST.limit;
+    lim2.addEventListener('input', function(){
+      var v = parseInt(lim2.value, 10);
+      ST.limit = (v > 0) ? v : null;
+      save();
+      var pool2 = {};
+      if (ST.src.todo) todoIds().forEach(function(x){ pool2[x] = 1; });
+      if (ST.src.history) historyIds().forEach(function(x){ pool2[x] = 1; });
+      if (ST.src.unsure) unsureIds().forEach(function(x){ pool2[x] = 1; });
+      var poolLen2 = Object.keys(pool2).length;
+      var afterStart3 = (ST.pickMode === 'order') ? Math.max(0, poolLen2 - Math.max(0, ST.startAt - 1)) : poolLen2;
+      var n2 = ST.limit ? Math.min(ST.limit, afterStart3) : afterStart3;
+      var info = bar.querySelector('.bar-info');
+      if (info) info.innerHTML = '抽题范围：待刷 ' + (ST.src.todo ? todoIds().length : 0)
+        + ' + 历史 ' + (ST.src.history ? historyIds().length : 0)
+        + ' + 不确定 ' + (ST.src.unsure ? unsureIds().length : 0)
+        + ' = <b>' + poolLen2 + '</b> 题<br>本次 <b>'
+        + (ST.pickMode === 'order' ? '按顺序' : '随机抽取') + '</b>'
+        + (ST.pickMode === 'order' && ST.startAt > 1 ? '（从第 ' + ST.startAt + ' 题开始）' : '')
+        + ' ' + n2 + ' 题';
+      var go = bar.querySelector('#go');
+      if (go) go.textContent = '开刷 ' + n2 + ' 题';
+    });
+  }
+
+  /* ---------- 收藏 ---------- */
+  function renderFav(){
+    ST.view = 'fav';
+    subtitle.textContent = '我的收藏';
+    btnBack.style.display = '';
+    var ids = favIds();
+    var html = '<div class="hero" style="padding-top:14px"><h1>我的收藏</h1>'
+      + '<p>刷题时点题目上的 ☆ 即可收藏，这里可以单独刷。</p></div>';
+    html += '<div class="toolbar" style="margin-top:10px">'
+      + '<span class="seg">'
+      + '<button class="segbtn' + (ST.pickMode === 'order' ? ' on' : '') + '" data-pick="order">按顺序</button>'
+      + '<button class="segbtn' + (ST.pickMode === 'random' ? ' on' : '') + '" data-pick="random">随机抽取</button>'
+      + '</span>'
+      + '<label class="switch sm' + (ST.shuffleOpts ? ' on' : '') + '" id="swopt">'
+      + '<span class="track"></span><span>打乱选项</span></label>'
+      + '<label class="switch sm' + (ST.paperMode ? ' on' : '') + '" id="swpaper">'
+      + '<span class="track"></span><span>交卷后批改</span></label>'
+      + '<div class="sp"></div><span style="font-size:12.5px;color:var(--sub)">共 ' + ids.length + ' 题</span></div>';
+    if (!ids.length){
+      html += '<div class="empty"><b>还没有收藏的题</b>刷题时点右上角 ☆ 就能收藏</div>';
+    } else {
+      for (var i = 0; i < ids.length; i++){
+        var id = ids[i], it = QMAP[id], q = it.q;
+        html += '<div class="qitem"><div class="qi-main"><div class="qi-t">' + esc(q.stem) + '</div>'
+          + '<div class="qi-m"><span class="badge">第' + it.gid + '次</span>'
+          + '<span class="badge gray">' + typeName(q.type) + '</span>'
+          + '<span>' + esc(it.chapter) + '</span>'
+          + (ST.store.wrongHistory[id] ? '<span class="badge bad">曾做错</span>' : '')
+          + (ST.store.unsure[id] ? '<span class="badge gold">不确定</span>' : '')
+          + '</div></div><button class="star on" data-fav="' + esc(id) + '" title="取消收藏">★</button></div>';
+      }
+    }
+    view.innerHTML = html;
+    view.querySelectorAll('[data-fav]').forEach(function(el){
+      el.addEventListener('click', function(){ toggleFav(el.getAttribute('data-fav')); renderFav(); });
+    });
+    view.querySelector('#swopt').addEventListener('click', function(){ ST.shuffleOpts = !ST.shuffleOpts; save(); renderFav(); });
+    view.querySelectorAll('[data-pick]').forEach(function(el){
+      el.addEventListener('click', function(){ ST.pickMode = el.getAttribute('data-pick'); save(); renderFav(); });
+    });
+    view.querySelector('#swpaper').addEventListener('click', function(){ ST.paperMode = !ST.paperMode; save(); renderFav(); });
+    bar.innerHTML = '';
+    if (ids.length){
+      bar.innerHTML = '<div class="bar-in"><div class="bar-info">收藏 <b>' + ids.length + '</b> 题</div>'
+        + '<button class="btn" id="go">开始刷收藏的题</button></div>';
+      bar.querySelector('#go').addEventListener('click', function(){ startList('fav', ids); });
+    }
+  }
+
+  /* ---------- 出题 ---------- */
+  function pickPool(qs, useStart){
+    if (ST.pickMode === 'random') shuffleArr(qs);
+    if (useStart && ST.pickMode === 'order' && ST.startAt > 1 && qs.length > 1){
+      var from = Math.min(ST.startAt - 1, qs.length - 1);
+      qs = qs.slice(from);
+    }
+    if (ST.limit && qs.length > ST.limit) qs = qs.slice(0, ST.limit);
+    return qs;
+  }
+  function startNormal(){
+    var qs = [];
+    for (var i = 0; i < G.length; i++){
+      var g = G[i];
+      if (!ST.sel[g.id]) continue;
+      for (var j = 0; j < g.questions.length; j++) qs.push(QMAP[g.questions[j].id]);
+    }
+    if (!qs.length) return;
+    begin('normal', pickPool(qs, true));
+  }
+  function startWrongPool(poolIds){
+    var qs = [];
+    for (var i = 0; i < poolIds.length; i++) if (QMAP[poolIds[i]]) qs.push(QMAP[poolIds[i]]);
+    if (!qs.length) return;
+    var m = (ST.src.todo && !ST.src.history && !ST.src.unsure) ? 'todo'
+          : (ST.src.unsure && !ST.src.todo && !ST.src.history) ? 'unsure'
+          : 'history';
+    begin(m, pickPool(qs, true));
+  }
+  function startList(mode, ids){
+    var qs = [];
+    for (var i = 0; i < ids.length; i++) if (QMAP[ids[i]]) qs.push(QMAP[ids[i]]);
+    if (!qs.length) return;
+    begin(mode, pickPool(qs, false));
+  }
+  function begin(mode, qs){
+    ST.mode = mode;
+    ST.queue = qs;
+    ST.pos = 0;
+    ST.log = [];
+    ST.submitted = false;
+    ST.review = false;
+    ST.navOpen = false;
+    ST.unsureOnly = false;
+    ST.ans = qs.map(function(it){ return { order: buildOrder(it.q), picked: [], flagged: false, locked: false, ok: null }; });
+    renderQuiz();
+  }
+  function buildOrder(q){
+    var idx = [];
+    for (var i = 0; i < q.opts.length; i++) idx.push(i);
+    if (ST.shuffleOpts) shuffleArr(idx);
+    return idx;
+  }
+  function correctDisp(q, order){
+    var out = [];
+    for (var i = 0; i < order.length; i++){
+      if (q.ans.indexOf(q.opts[order[i]].k) >= 0) out.push(i);
+    }
+    return out;
+  }
+
+  /* ---------- 做题 ---------- */
+  function renderQuiz(keepScroll){
+    ST.view = 'quiz';
+    btnBack.style.display = '';
+    bar.innerHTML = '';
+    var y = window.scrollY;
+    var it = ST.queue[ST.pos], q = it.q, a = ST.ans[ST.pos];
+    var reviewing = ST.review;
+    var showFb = reviewing || a.locked;
+    subtitle.textContent = reviewing ? '回看本次题目（只读）'
+      : (ST.mode === 'todo' ? '待刷错题本' : ST.mode === 'history' ? '历史错题本'
+        : ST.mode === 'unsure' ? '不确定题' : ST.mode === 'fav' ? '我的收藏' : '按章节 / 作业刷题')
+        + (ST.paperMode ? ' · 交卷后批改' : '');
+
+    var doneN = 0, flagN = 0, okN = 0, noN = 0;
+    for (var i = 0; i < ST.ans.length; i++){
+      if (ST.ans[i].picked.length) doneN++;
+      if (ST.ans[i].flagged) flagN++;
+      if (ST.ans[i].ok === true) okN++;
+      if (ST.ans[i].ok === false) noN++;
+    }
+    var pct = Math.max(2, Math.round(doneN / ST.queue.length * 100));
+    var fav = !!ST.store.fav[q.id];
+
+    var html = '<div class="qhead">'
+      + '<div class="idx">第 <b>' + (ST.pos + 1) + '</b> / ' + ST.queue.length + ' 题</div>'
+      + '<div class="prog"><i style="width:' + pct + '%"></i></div>'
+      + '<div class="score-mini">' + (reviewing || a.locked ? '<span class="ok">✓' + okN + '</span> <span class="no">✗' + noN + '</span>'
+          : '已答 ' + doneN) + '</div></div>';
+
+    html += '<div class="navrow">'
+      + '<button class="nbtn" id="prev"' + (ST.pos === 0 ? ' disabled' : '') + '>◀ 上一题</button>'
+      + '<button class="nbtn" id="openNav">第 ' + (ST.pos + 1) + ' / ' + ST.queue.length + ' 题 ▾</button>'
+      + '<button class="nbtn" id="nextBtn"' + (ST.pos === ST.queue.length - 1 ? ' disabled' : '') + '>下一题 ▶</button>'
+      + '<span style="flex:1 1 auto"></span>'
+      + (!reviewing ? '<button class="nbtn flag' + (a.flagged ? ' on' : '') + '" id="flag">' + (a.flagged ? '🚩 已标记' : '🚩 不确定') + '</button>' : '')
+      + (reviewing ? '<span class="nbtn" style="cursor:default;opacity:.85">本题' + (a.ok ? ' 答对' : ' 答错') + '</span>' : '')
+      + '</div>';
+
+    html += '<div class="qcard"><div class="tags">'
+      + '<span class="tag">' + esc(typeName(q.type)) + '</span>'
+      + '<span class="tag t2">' + q.score + ' 分</span>'
+      + '<span class="tag t2">第 ' + it.gid + ' 次作业</span>'
+      + '<span class="tag t2">' + esc(it.chapter) + '</span>'
+      + '<button class="star' + (fav ? ' on' : '') + '" id="fav" title="收藏这道题">' + (fav ? '★' : '☆') + '</button>'
+      + '</div><div class="stem">' + esc(q.stem) + '</div><div class="opts">';
+
+    var order = a.order;
+    for (var d = 0; d < order.length; d++){
+      var opt = q.opts[order[d]];
+      var isAns = q.ans.indexOf(opt.k) >= 0;
+      var picked = a.picked.indexOf(d) >= 0;
+      var cls = 'opt';
+      if (showFb){
+        if (isAns && picked) cls += ' ok';
+        else if (isAns) cls += ' miss';
+        else if (picked) cls += ' bad';
+        else cls += ' dim';
+      } else if (picked) cls += ' sel';
+      html += '<button class="' + cls + '" data-d="' + d + '"' + (showFb ? ' disabled' : '') + '>'
+           + '<span class="k">' + dispLetter(d) + '</span><span class="v">' + esc(opt.t) + '</span></button>';
+    }
+    html += '</div>';
+
+    if (showFb){
+      var cDisp = correctDisp(q, order).map(dispLetter);
+      var pDisp = a.picked.slice().sort(function(x,z){ return x - z; }).map(dispLetter);
+      html += '<div class="fb ' + (a.ok ? 'good' : 'evil') + '">'
+           + (a.ok ? '<b>答对了</b>' : (a.picked.length ? '<b>答错了</b>' : '<b>未作答</b>'))
+           + '　正确答案：<span class="ans">' + cDisp.join(' ') + '</span>'
+           + '　你的选择：<span class="ans">' + (pDisp.length ? pDisp.join(' ') : '未作答') + '</span>'
+           + (a.flagged ? '<span class="note">🚩 本题已加入「不确定」，交卷后会记录到不确定错题栏</span>' : '')
+           + (ST.clearedTip ? '<span class="note">✓ 已从「待刷错题本」移除，历史错题本里仍然保留</span>' : '')
+           + '</div>';
+    }
+    html += '</div>';
+
+    var isLast = ST.pos === ST.queue.length - 1;
+    html += '<div class="act">';
+    if (reviewing){
+      html += '<button class="btn" id="nextBtn2">' + (isLast ? '返回结果' : '下一题') + '</button>';
+      html += '<button class="btn sec" id="backResult">返回结果</button>';
+    } else if (ST.paperMode){
+      html += '<button class="btn" id="nextBtn2">' + (isLast ? '交卷批改' : '下一题（提交后统一批改）') + '</button>';
+      html += '<button class="btn sec" id="openNav2">题号</button>';
+    } else {
+      if (!a.locked){
+        html += '<button class="btn" id="submit">提交答案</button>';
+        html += '<button class="btn sec" id="skip">跳过</button>';
+      } else {
+        html += '<button class="btn" id="nextBtn2">' + (isLast ? '查看结果' : '下一题') + '</button>';
+        html += '<button class="btn sec" id="openNav2">题号</button>';
+      }
+    }
+    html += '</div>';
+
+    if (ST.navOpen) html += navSheet(doneN, flagN);
+    view.innerHTML = html;
+
+    view.querySelectorAll('.opt').forEach(function(el){
+      el.addEventListener('click', function(){
+        if (showFb || reviewing) return;
+        var d = parseInt(el.getAttribute('data-d'), 10);
+        if (q.type === '多选题'){
+          var k = a.picked.indexOf(d);
+          if (k >= 0) a.picked.splice(k, 1); else a.picked.push(d);
+          a.picked.sort(function(x,z){ return x - z; });
+        } else {
+          a.picked = [d];
+        }
+        renderQuiz(true);
+      });
+    });
+    var pf = view.querySelector('#fav');
+    if (pf) pf.addEventListener('click', function(){ toggleFav(q.id); renderQuiz(true); });
+    var fl = view.querySelector('#flag');
+    if (fl) fl.addEventListener('click', function(){
+      a.flagged = !a.flagged;
+      if (a.flagged) flash('已标记为不确定（交卷后进入不确定栏）');
+      renderQuiz(true);
+    });
+    var pv = view.querySelector('#prev');
+    if (pv) pv.addEventListener('click', function(){ if (ST.pos > 0){ ST.pos--; ST.clearedTip = false; renderQuiz(); } });
+    var nb = view.querySelector('#nextBtn');
+    if (nb) nb.addEventListener('click', function(){ goNext(); });
+    var on = view.querySelector('#openNav');
+    if (on) on.addEventListener('click', function(){ ST.navOpen = true; ST.unsureOnly = false; renderQuiz(true); });
+    var on2 = view.querySelector('#openNav2');
+    if (on2) on2.addEventListener('click', function(){ ST.navOpen = true; ST.unsureOnly = false; renderQuiz(true); });
+    var sb = view.querySelector('#submit');
+    if (sb) sb.addEventListener('click', submit);
+    var sk = view.querySelector('#skip');
+    if (sk) sk.addEventListener('click', skip);
+    var n2 = view.querySelector('#nextBtn2');
+    if (n2) n2.addEventListener('click', function(){
+      if (reviewing){
+        if (isLast) renderResult();
+        else { ST.pos++; renderQuiz(); }
+        return;
+      }
+      if (ST.paperMode){
+        if (isLast) gradeAll();
+        else { ST.pos++; ST.clearedTip = false; renderQuiz(); }
+        return;
+      }
+      if (isLast) renderResult();
+      else { ST.pos++; ST.clearedTip = false; renderQuiz(); }
+    });
+    var br = view.querySelector('#backResult');
+    if (br) br.addEventListener('click', renderResult);
+
+    // 导航面板事件
+    if (ST.navOpen){
+      var ov = view.querySelector('#navOverlay');
+      if (ov) ov.addEventListener('click', function(e){ if (e.target === ov){ ST.navOpen = false; renderQuiz(true); } });
+      var cl = view.querySelector('#navClose');
+      if (cl) cl.addEventListener('click', function(){ ST.navOpen = false; renderQuiz(true); });
+      var so = view.querySelector('#onlyUnsure');
+      if (so) so.addEventListener('click', function(){ ST.unsureOnly = !ST.unsureOnly; renderQuiz(true); });
+      var gb = view.querySelector('#gradeBtn');
+      if (gb) gb.addEventListener('click', gradeAll);
+      view.querySelectorAll('.gcell').forEach(function(el){
+        el.addEventListener('click', function(){
+          var i = parseInt(el.getAttribute('data-i'), 10);
+          if (!isNaN(i)){ ST.pos = i; ST.navOpen = false; renderQuiz(); }
+        });
+      });
+    }
+
+    if (keepScroll) window.scrollTo(0, y); else window.scrollTo({top:0, behavior:'instant'});
+  }
+
+  function navSheet(doneN, flagN){
+    var cells = '';
+    for (var i = 0; i < ST.queue.length; i++){
+      var a = ST.ans[i];
+      if (ST.unsureOnly && !a.flagged) continue;
+      var cls = 'gcell';
+      if (a.picked.length) cls += ' done';
+      if (a.flagged) cls += ' flag';
+      if (i === ST.pos) cls += ' cur';
+      cells += '<button class="' + cls + '" data-i="' + i + '">' + (i + 1) + '</button>';
+    }
+    var un = 0;
+    for (var j = 0; j < ST.ans.length; j++) if (!ST.ans[j].picked.length) un++;
+    return '<div class="overlay" id="navOverlay"><div class="sheet">'
+      + '<h3>题目导航<span>　已答 ' + doneN + '/' + ST.queue.length + ' · 🚩不确定 ' + flagN + '</span></h3>'
+      + '<div class="legend"><span><i class="d done"></i>已答</span><span><i class="d"></i>未答</span>'
+      + '<span><i class="d flag"></i>不确定</span><span><i class="d cur"></i>当前</span>'
+      + '<button class="chip' + (ST.unsureOnly ? ' on' : '') + '" id="onlyUnsure" style="margin-left:auto">只看不确定</button></div>'
+      + '<div class="grid">' + (cells || '<div class="empty" style="grid-column:1/-1;padding:20px">本次还没有标记不确定的题</div>') + '</div>'
+      + (!ST.review && !ST.submitted
+          ? '<div style="display:flex;gap:10px;margin-top:16px">'
+            + '<button class="btn" id="gradeBtn">交卷批改' + (un ? '（还剩 ' + un + ' 题）' : '') + '</button>'
+            + '<button class="btn sec" id="navClose">继续做题</button></div>'
+          : '<div style="margin-top:16px"><button class="btn sec" id="navClose" style="width:100%">关闭</button></div>')
+      + '</div></div>';
+  }
+
+  function goNext(){
+    if (ST.pos < ST.queue.length - 1){ ST.pos++; ST.clearedTip = false; renderQuiz(); }
+    else if (ST.paperMode && !ST.review) gradeAll();
+    else renderResult();
+  }
+
+  function submit(){
+    var i = ST.pos, it = ST.queue[i], q = it.q, a = ST.ans[i];
+    if (a.locked || ST.paperMode) return;
+    if (!a.picked.length){ flash('先选一个答案'); return; }
+    var keys = a.picked.map(function(d){ return q.opts[a.order[d]].k; });
+    var ok = sameSet(keys, q.ans.split(''));
+    a.locked = true; a.ok = ok;
+    ST.log.push({ qid:q.id, idx:i, ok:ok, pickedKeys:keys });
+    ST.clearedTip = false;
+    applyResult(q, ok);
+    if (a.flagged) markUnsure(q);
+    renderQuiz();
+  }
+  function skip(){
+    var i = ST.pos, it = ST.queue[i], q = it.q, a = ST.ans[i];
+    if (a.locked || ST.paperMode) return;
+    a.locked = true; a.ok = false; a.picked = [];
+    ST.log.push({ qid:q.id, idx:i, ok:false, pickedKeys:[], skipped:true });
+    ST.clearedTip = false;
+    applyResult(q, false);
+    if (a.flagged) markUnsure(q);
+    renderQuiz();
+  }
+
+  function applyResult(q, ok){
+    var now = Date.now();
+    if (!ok){
+      var h = ST.store.wrongHistory[q.id];
+      if (!h) h = ST.store.wrongHistory[q.id] = { wrong:0, first:now, last:now, cleared:0 };
+      h.wrong = (h.wrong || 0) + 1;
+      h.last = now;
+      ST.store.wrongTodo[q.id] = true;
+    } else if (ST.mode === 'todo' || ST.mode === 'history' || ST.mode === 'unsure'){
+      if (ST.store.wrongTodo[q.id]){
+        delete ST.store.wrongTodo[q.id];
+        ST.clearedTip = true;
+      }
+      var hh = ST.store.wrongHistory[q.id];
+      if (hh) hh.cleared = (hh.cleared || 0) + 1;
+    }
+    save();
+  }
+
+  function gradeAll(){
+    if (ST.submitted) return;
+    var un = 0;
+    for (var i = 0; i < ST.ans.length; i++) if (!ST.ans[i].picked.length) un++;
+    if (un > 0 && !confirm('还有 ' + un + ' 题没作答，未作答将按答错记录。确定交卷？')) return;
+    ST.log = [];
+    for (var i2 = 0; i2 < ST.queue.length; i2++){
+      var it = ST.queue[i2], q = it.q, a = ST.ans[i2];
+      var keys = a.picked.map(function(d){ return q.opts[a.order[d]].k; });
+      var ok = a.picked.length > 0 && sameSet(keys, q.ans.split(''));
+      a.ok = ok; a.locked = true;
+      ST.log.push({ qid:q.id, idx:i2, ok:ok, pickedKeys:keys, skipped:!a.picked.length });
+      applyResult(q, ok);
+      if (a.flagged) markUnsure(q);
+    }
+    ST.submitted = true;
+    ST.navOpen = false;
+    renderResult();
+  }
+
+  /* ---------- 结果 ---------- */
+  function renderResult(){
+    ST.view = 'result';
+    btnBack.style.display = '';
+    bar.innerHTML = '';
+    ST.navOpen = false;
+    var total = ST.log.length, ok = 0, score = 0, full = 0, wrong = [], flagN = 0;
+    for (var i = 0; i < ST.log.length; i++){
+      var r = ST.log[i], q = QMAP[r.qid].q;
+      full += q.score;
+      if (r.ok){ ok++; score += q.score; } else wrong.push(r);
+    }
+    for (var j = 0; j < ST.ans.length; j++) if (ST.ans[j].flagged) flagN++;
+    var pct = total ? Math.round(ok / total * 100) : 0;
+    subtitle.textContent = '本次练习结果';
+    var html = '<div class="hero" style="padding-top:18px"><h1>练习完成</h1>'
+      + '<p>共 ' + total + ' 题，答对 ' + ok + ' 题' + (wrong.length ? '，错 ' + wrong.length + ' 题' : '，全对')
+      + (flagN ? '，其中不确定 ' + flagN + ' 题' : '') + '。</p></div>';
+    html += '<div class="ring"><div class="circle" style="--p:' + pct + '%">'
+      + '<div class="in"><b>' + pct + '%</b><span>正确率</span></div></div>'
+      + '<div class="rsum">答对 <b>' + ok + '</b> / ' + total + ' 题<br>'
+      + '按原卷分值：<b>' + (Math.round(score * 10) / 10) + '</b> / ' + (Math.round(full * 10) / 10) + ' 分<br>'
+      + '待刷错题本 <b>' + todoIds().length + '</b> 题 · 不确定栏 <b>' + unsureIds().length + '</b> 题</div></div>';
+
+    html += '<div class="act" style="margin-top:16px">'
+      + '<button class="btn" id="reviewAll">查看本次全部题目</button>'
+      + (wrong.length ? '<button class="btn sec" id="redo">重做错题</button>' : '')
+      + '</div>';
+    html += '<div class="act" style="margin-top:-6px">'
+      + '<button class="btn sec" id="back">' + (ST.mode === 'todo' || ST.mode === 'history' || ST.mode === 'unsure'
+          ? '回错题本' : ST.mode === 'fav' ? '回收藏' : '重新选卷') + '</button>'
+      + (flagN ? '<button class="btn sec" id="toUnsure">看不确定 ' + flagN + ' 题</button>' : '')
+      + '</div>';
+
+    if (wrong.length){
+      html += '<div class="h2">错题回顾<span class="ln"></span></div><div class="rlist">';
+      for (var k = 0; k < wrong.length; k++){
+        var w = wrong[k], qq = QMAP[w.qid].q, gid = QMAP[w.qid].gid;
+        html += '<div class="ritem"><div class="rs"><span class="qt">第' + gid + '次·' + esc(typeName(qq.type)) + '</span>'
+          + esc(qq.stem) + '</div><div class="ra">你的答案：<span class="y">'
+          + (w.pickedKeys.length ? esc(w.pickedKeys.join(' ')) : '未作答')
+          + '</span>　正确答案：<span class="c">' + esc(letters(qq.ans).join(' ')) + '</span>'
+          + (ST.ans[w.idx] && ST.ans[w.idx].flagged ? '　🚩 不确定' : '') + '</div></div>';
+      }
+      html += '</div>';
+    }
+    view.innerHTML = html;
+
+    view.querySelector('#reviewAll').addEventListener('click', function(){
+      ST.review = true; ST.pos = 0; renderQuiz();
+    });
+    var rd = view.querySelector('#redo');
+    if (rd) rd.addEventListener('click', function(){
+      var qs = [];
+      for (var i = 0; i < wrong.length; i++) qs.push(QMAP[wrong[i].qid]);
+      begin(ST.mode, pickPool(qs));
+    });
+    view.querySelector('#back').addEventListener('click', function(){
+      if (ST.mode === 'todo' || ST.mode === 'history' || ST.mode === 'unsure') renderWrong();
+      else if (ST.mode === 'fav') renderFav();
+      else renderSelect();
+    });
+    var tu = view.querySelector('#toUnsure');
+    if (tu) tu.addEventListener('click', function(){ ST.tab = 'unsure'; renderWrong(); });
+    window.scrollTo({top:0, behavior:'instant'});
+  }
+
+  /* ---------- 全局 ---------- */
+  function goBack(){
+    if (ST.view === 'home') return;
+    if (ST.view === 'quiz'){
+      if (ST.review){ return renderResult(); }
+      var answered = 0;
+      for (var i = 0; i < ST.ans.length; i++) if (ST.ans[i].picked.length) answered++;
+      if (answered && !confirm('正在做题，返回会丢弃本次进度，确定返回？')) return;
+      if (ST.mode === 'todo' || ST.mode === 'history' || ST.mode === 'unsure') return renderWrong();
+      if (ST.mode === 'fav') return renderFav();
+      return renderSelect();
+    }
+    if (ST.view === 'result'){
+      if (ST.mode === 'todo' || ST.mode === 'history' || ST.mode === 'unsure') return renderWrong();
+      if (ST.mode === 'fav') return renderFav();
+      return renderSelect();
+    }
+    if (ST.view === 'select') return renderHome();
+    return renderHome();
+  }
+  btnBack.addEventListener('click', goBack);
+  logo.addEventListener('click', function(){ if (ST.view !== 'home' && ST.view !== 'quiz') renderHome(); });
+
+  document.addEventListener('keydown', function(e){
+    if (ST.view !== 'quiz' || ST.review) return;
+    var a = ST.ans[ST.pos], q = ST.queue[ST.pos].q;
+    if (/^[A-H]$/.test(e.key.toUpperCase())){
+      if (a.locked) return;
+      var d = e.key.toUpperCase().charCodeAt(0) - 65;
+      if (d >= a.order.length) return;
+      if (q.type === '多选题'){
+        var k = a.picked.indexOf(d);
+        if (k >= 0) a.picked.splice(k, 1); else a.picked.push(d);
+        a.picked.sort(function(x,z){ return x - z; });
+      } else a.picked = [d];
+      renderQuiz(true);
+      e.preventDefault();
+    } else if (e.key === 'Enter'){
+      if (ST.paperMode){ if (ST.pos === ST.queue.length - 1) gradeAll(); else goNext(); }
+      else if (!a.locked) submit(); else goNext();
+      e.preventDefault();
+    } else if (e.key === 'ArrowLeft'){ if (ST.pos > 0){ ST.pos--; renderQuiz(); } }
+    else if (e.key === 'ArrowRight'){ if (ST.pos < ST.queue.length - 1){ ST.pos++; renderQuiz(); } }
+  });
+
+  renderHome();
+})();
