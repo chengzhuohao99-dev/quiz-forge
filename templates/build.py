@@ -45,6 +45,9 @@ def main():
         tpl = tpl.replace('电气设备题库', title).replace('>电气</div>', '>%s</div>' % short)
 
     html = tpl.replace('__DATA__', payload).replace('__JS__', js)
+    outdir_pre = os.path.dirname(os.path.abspath(out))
+    if outdir_pre and not os.path.isdir(outdir_pre):
+        os.makedirs(outdir_pre, exist_ok=True)      # CI 里 build/ 可能不存在
     io.open(out, 'w', encoding='utf-8').write(html)
 
     d = json.loads(data)
