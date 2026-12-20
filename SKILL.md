@@ -13,7 +13,7 @@ description: 把题库文件（docx / pdf，格式为「1.(3.4分) 多选题 题
 
 | 文件 | 用途 |
 |---|---|
-| `<名称>-刷题.html` | 电脑双击打开的主文件（数据内嵌，离线可用） |
+| `<名称>-刷题.html` | 电脑双击打开的主文件（数据内嵌，离线可用，跨平台无需编译） |
 | `index.html` | 同一内容副本，供局域网 `http://电脑IP:8000/` 直接访问 |
 | `shuati.html` | 英文名副本，微信「文件传输助手」发手机后用浏览器打开 |
 | `启动手机刷题.bat` | 双击起 `python -m http.server 8000 --bind 0.0.0.0`，窗口里列出手机可用的 IP 地址 |
@@ -150,6 +150,8 @@ python selftest.py "刷题.html"                        # 自检（静态必过�
 
 仓库主人自查路径：仓库首页最新提交说明 → 右侧 Commits 数字 → `/commits/main` → `/tags` → 本文件第 9 节。
 
+`.github/workflows/ci.yml` 在每次 push main 时跑语法检查 + 构建示例 + 产物自检；`release.yml` 在推 `v*` 标签时自动打包三个 zip（demo / skill / templates）并创建 GitHub Release —— 所以只需 `git push --tags`，下载页资产会自动出现。
+
 **判断标准**：一个没看过本次对话的执行者，仅凭本 SKILL.md + templates 就能重做出同款页面并自检通过 = 技能有效。
 
 ## 9. 版本记录
@@ -161,6 +163,7 @@ python selftest.py "刷题.html"                        # 自检（静态必过�
 | v7 | 2026-12-20 | 回看页题号面板四色着色（蓝=对、红=错、绿底=不确定、红边+绿底=错且不确定）、标题显示答对/答错/不确定统计，当前题改用外框标识不遮挡状态色 |
 | v8 | 2026-12-20 | 练习回顾（历史记录，最近 60 次，可回放逐题看对错）、回看页横向题号条四色、结果页错题条目加「错/不确定」标签并可点击跳题；修复 begin() 未重置 sessionSaved 导致第二次练习不记录 |
 | v8.1 | 2026-12-20 | 文档：迭代流程新增「发布三步」（commit → tag → 徽章/版本记录），统一发布纪律 |
+| v9 | 2026-12-20 | 工程化：GitHub Actions（CI 自检 + 打 tag 自动发布三个 zip 资产）、新增 start-mobile.sh / start-mobile.bat、README 增加 Releases 下载段与跨平台说明、修复 build.py 输出名为 index.html 时自复制报错 |
 | v4 | 2026-12-20 | 出题方式「按顺序 / 随机抽取」与题数解耦（`pickMode` + `pickPool`） |
 | v3 | 2026-12-20 | 交卷后统一批改、题号导航、上一题、🚩不确定栏、错题本多来源抽题、结果页回看、存储自检 |
 | v2 | 2026-12-20 | 待刷/历史双错题本、收藏、选项乱序（order 映射）、手机交付物 |
@@ -175,7 +178,9 @@ templates/
   parse_qbank.py        # 题库 → qbank.json（docx/pdf）
   build.py              # qbank.json + template.html + app.js → 单文件 html（并复制 index/shuati）
   selftest.py           # 静态 + 无头浏览器动态自检
-  启动手机刷题.bat       # 局域网起服务，供手机访问
+  启动手机刷题.bat       # Windows：局域网起服务，供手机访问
+  start-mobile.sh       # macOS/Linux：同上的 sh 版本
+  start-mobile.bat      # Windows 英文名副本（发布资产里用）
 ```
 
 改 CSS 时直接改 `template.html` 的 `<style>`；改逻辑只改 `app.js`。

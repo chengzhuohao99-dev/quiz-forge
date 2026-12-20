@@ -5,7 +5,8 @@
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![skill](https://img.shields.io/badge/AI%20skill-SKILL.md-8b5cf6)](SKILL.md)
 [![single file](https://img.shields.io/badge/output-single%20HTML-16a34a)](#为什么好用)
-[![version](https://img.shields.io/badge/version-v8.1-2563eb)](https://github.com/chengzhuohao99-dev/quiz-forge/releases)
+[![CI](https://github.com/chengzhuohao99-dev/quiz-forge/actions/workflows/ci.yml/badge.svg)](https://github.com/chengzhuohao99-dev/quiz-forge/actions)
+[![version](https://img.shields.io/badge/version-v9-2563eb)](https://github.com/chengzhuohao99-dev/quiz-forge/releases)
 
 一个面向学生的题库转换器 + 单文件刷题程序。给它 `题库.docx`，它给你一个双击就能做的刷题网页（数据全部内嵌，没有任何依赖、不需要服务器、不需要联网）。
 
@@ -91,6 +92,33 @@
   https://chengzhuohao99-dev.github.io/quiz-forge/
 - **不部署也能玩**：下载 index.html 双击打开（数据全部内嵌，离线可用）
 - **要一个能发微信的链接**：下载 docs/deploy.zip 拖到 https://app.netlify.com/drop ，几秒得到 https://xxx.netlify.app ，微信里发链接即可打开
+## 下载即用（Releases）
+
+不想跑命令？直接去 [Releases](https://github.com/chengzhuohao99-dev/quiz-forge/releases) 下载现成包：
+
+| 资产 | 里面是什么 | 谁用 |
+|---|---|---|
+| `quiz-forge-demo.zip` | `index.html`（5 题示例刷题页）+ `start-mobile.bat` / `start-mobile.sh` | 想先体验一下、或不会 Python 的人 |
+| `quiz-forge-skill.zip` | `SKILL.md` + `templates/` + 安装脚本 | 要装成 AI 技能的人 |
+| `quiz-forge-templates.zip` | 只有 `templates/`（四个脚本 + 模板） | 想嵌进自己项目的人 |
+
+> 每个 vX.Y 标签都会由 GitHub Actions 自动打包并发布，见 [Actions](https://github.com/chengzhuohao99-dev/quiz-forge/actions)。
+
+## 平台支持（不需要按 CPU 架构编译）
+
+**这个程序是纯前端单文件网页**：产物是 `*.html`，浏览器解释执行，所以：
+
+| 平台 | 支持 | 怎么用 |
+|---|---|---|
+| Windows 10/11（x86_64 / ARM64） | ✅ | 双击 `刷题.html`；或 `powershell -ExecutionPolicy Bypass -File install.ps1` |
+| macOS（Intel / Apple Silicon） | ✅ | 双击 `刷题.html`；装技能用 `sh install.sh` |
+| Linux（x86_64 / ARM64） | ✅ | `xdg-open 刷题.html`；`sh install.sh` |
+| Android（任意芯片） | ✅ | 微信收文件 → 用 Chrome/Edge 打开；或局域网 `start-mobile.sh/.bat` |
+| iOS / iPadOS | ✅ | 微信收文件 → 存储到「文件」→ 用 Safari/Chrome 打开 |
+| 服务器 / 树莓派 / NAS | ✅ | 丢到任意静态站点目录即可（和 CPU 架构无关） |
+
+也就是说：**没有 x86_64 / ARM 之分，只有"有没有浏览器"之分**。唯一跟系统相关的是"起本地服务"和"安装技能"的脚本，Windows 用 `.ps1/.bat`、macOS/Linux 用 `.sh`，两种都给了。
+
 ## 一键安装（任选一个 AI 工具）
 
 `SKILL.md` 是通用技能格式，DSH、Claude Code、Codex 等都能直接加载。装到对应目录即可被"随时调用"。

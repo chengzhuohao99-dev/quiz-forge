@@ -49,8 +49,12 @@ def main():
 
     d = json.loads(data)
     outdir = os.path.dirname(os.path.abspath(out))
-    shutil.copy2(out, os.path.join(outdir, 'index.html'))
-    shutil.copy2(out, os.path.join(outdir, 'shuati.html'))
+    idx = os.path.join(outdir, 'index.html')
+    sht = os.path.join(outdir, 'shuati.html')
+    if os.path.abspath(out) != os.path.abspath(idx):
+        shutil.copy2(out, idx)
+    if os.path.abspath(out) != os.path.abspath(sht):
+        shutil.copy2(out, sht)
     print('生成 %s（%.0f KB）· %d 题 / %d 次作业 / %d 章节' % (
         out, os.path.getsize(out) / 1024.0, d['meta']['total'], d['meta']['sessions'], d['meta']['chapters']))
     print('已同步 index.html、shuati.html 到同目录')
