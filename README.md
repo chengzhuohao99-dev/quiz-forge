@@ -54,12 +54,14 @@ https://chengzhuohao99-dev.github.io/quiz-forge/docs/demo.html
 **Windows（PowerShell）**
 
 ```powershell
-# 装给当前用户（DSH / 通用）：%USERPROFILE%\.agents\skills\quiz-forge
-irm https://fastly.jsdelivr.net/gh/chengzhuohao99-dev/quiz-forge@main/install.ps1 | iex
+# 推荐：先下载再执行（能看清脚本内容，PS 5.1 / 7 都稳）
+irm https://fastly.jsdelivr.net/gh/chengzhuohao99-dev/quiz-forge@main/install.ps1 -OutFile "$env:TEMP\install-quiz-forge.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\install-quiz-forge.ps1"
 
-# 或先下载再跑（更安全，能看清内容）
-#   .\install.ps1 -Target claude    # Claude Code：%USERPROFILE%\.claude\skills\quiz-forge
-#   .\install.ps1 -Target project   # 随项目走：.<项目>/.agents/skills/quiz-forge
+# 参数（可选）：
+#   ... -File "$env:TEMP\install-quiz-forge.ps1" -Target claude    # Claude Code 目录
+#   ... -File "$env:TEMP\install-quiz-forge.ps1" -Target project   # 装进当前项目
+# 若 PowerShell 7 下想一行搞定：irm <上面的地址> | iex
 ```
 
 **macOS / Linux**
