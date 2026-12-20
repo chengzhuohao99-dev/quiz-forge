@@ -63,6 +63,10 @@
 |---|---|
 | ![选题](docs/screenshots/select.png) | ![作答](docs/screenshots/quiz.png) |
 
+| **题目区间 + 限量抽取** | 错题本 / 导航 |
+|---|---|
+| ![range](docs/screenshots/range.png) | 见下两图 |
+
 | 题号导航（含不确定筛选） | 错题本（历史可删） |
 |---|---|
 | ![导航](docs/screenshots/navigator.png) | ![错题本](docs/screenshots/wrongbook.png) |
