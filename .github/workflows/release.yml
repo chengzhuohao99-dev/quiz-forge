@@ -49,11 +49,37 @@ jobs:
           (cd dist/templates && zip -qr ../quiz-forge-templates.zip .)
           ls -lh dist/*.zip
 
+      - name: 准备发布说明
+        run: |
+          NOTES="docs/RELEASE_NOTES-${GITHUB_REF_NAME}.md"
+          REPO_URL="https://github.com/${GITHUB_REPOSITORY}"
+          if [ -f "$NOTES" ]; then
+            cp "$NOTES" release_body.md
+            echo "使用 $NOTES"
+          else
+            {
+              echo "## ${GITHUB_REF_NAME}"
+              echo
+              echo "本版资产由 GitHub Actions 自动打包："
+              echo
+              echo "- \`quiz-forge-demo.zip\` 示例刷题页 + 启动脚本"
+              echo "- \`quiz-forge-skill.zip\` 技能包（SKILL.md + templates + 安装脚本）"
+              echo "- \`quiz-forge-templates.zip\` 只要模板脚本"
+            } > release_body.md
+          fi
+          {
+            echo
+            echo "---"
+            echo "**变更对比**：${REPO_URL}/compare/${GITHUB_REF_NAME%%.*}...${GITHUB_REF_NAME} 之前 / 本版全部提交：${REPO_URL}/commits/main"
+            echo "**平台**：纯前端单文件网页，Windows / macOS / Linux / Android / iOS 均可，无需按 CPU 架构编译。"
+          } >> release_body.md
+          cat release_body.md
+
       - name: 发布 Release
         uses: softprops/action-gh-release@v2
         with:
+          body_path: release_body.md
           files: |
             dist/quiz-forge-demo.zip
             dist/quiz-forge-skill.zip
             dist/quiz-forge-templates.zip
-          generate_release_notes: true
