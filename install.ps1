@@ -13,6 +13,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $RepoSlug = 'chengzhuohao99-dev/quiz-forge'
 $Branch = 'main'
+$cdnts = [DateTimeOffset]::Now.ToUnixTimeSeconds()
 
 if (-not $Dest) {
   switch ($Target) {
@@ -74,7 +75,7 @@ if (-not (Test-Path (Join-Path $src 'SKILL.md'))) {
   )
   foreach ($f in $files) {
     try {
-      $u = "https://fastly.jsdelivr.net/gh/$RepoSlug@$Branch/$f"
+      $u = "https://fastly.jsdelivr.net/gh/$RepoSlug@$Branch/$f`?t=$cdnts"
       $p = Join-Path $src ($f -replace '/', '\')
       $d = Split-Path -Parent $p
       if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Force -Path $d | Out-Null }

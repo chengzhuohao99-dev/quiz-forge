@@ -18,8 +18,9 @@
     limit: null, paperMode: true,
     queue: [], pos: 0, ans: [], submitted: false, review: false,
     log: [], clearedTip: false, navOpen: false, unsureOnly: false,
+    sessionSaved: false, replay: false,
     src: { todo: true, history: false, unsure: false },
-    store: { wrongHistory: {}, wrongTodo: {}, fav: {}, unsure: {} }
+    store: { wrongHistory: {}, wrongTodo: {}, fav: {}, unsure: {}, sessions: [] }
   };
 
   function save(){
@@ -29,7 +30,7 @@
         shuffleOpts: ST.shuffleOpts, shuffleQ: ST.shuffleQ, limit: ST.limit,
         paperMode: ST.paperMode, src: ST.src,
         wrongHistory: ST.store.wrongHistory, wrongTodo: ST.store.wrongTodo,
-        fav: ST.store.fav, unsure: ST.store.unsure
+        fav: ST.store.fav, unsure: ST.store.unsure, sessions: ST.store.sessions
       }));
     }catch(e){}
   }
@@ -51,6 +52,7 @@
       if (d.wrongTodo) ST.store.wrongTodo = d.wrongTodo;
       if (d.fav) ST.store.fav = d.fav;
       if (d.unsure) ST.store.unsure = d.unsure;
+      if (Array.isArray(d.sessions)) ST.store.sessions = d.sessions;
     }catch(e){}
   }
   load();
@@ -147,6 +149,7 @@
     subtitle.textContent = '错题本 · 不确定 · 收藏 · 乱序刷题';
     btnBack.style.display = 'none';
     var tN = todoIds().length, hN = historyIds().length, fN = favIds().length, uN = unsureIds().length;
+    var hCnt = (ST.store.sessions || []).length;
     var html = '<div class="hero"><h1>电气设备题库</h1><p>'
       + DATA.meta.sessions + ' 次作业 · ' + DATA.meta.chapters + ' 个章节 · 共 ' + DATA.meta.total + ' 题</p></div>';
     html += '<div class="stats">'
@@ -159,7 +162,7 @@
       + (sOK
           ? '✅ 本地记录可用：错题本、不确定、收藏、进度都会保存在这台设备这个浏览器里（清浏览器数据会丢）'
           : '⚠️ 当前打开方式（' + location.protocol + '）不允许本地存储：可以做题，但错题本/收藏/进度不会保存。'
-            + '请改用「怎么发到手机上刷？」里的方法二（局域网网址）或方法三（https 链接）打开')
+            + '请改用局域网地址（启动手机刷题.bat）或 https 链接打开')
       + '</div>';
     html += '<div class="menu">'
       + '<button class="mcard" data-go="select"><div class="mi">📋</div>'
@@ -171,22 +174,18 @@
       + '<button class="mcard gold" data-go="fav"><div class="mi">⭐</div>'
       +   '<div><b>我的收藏</b><small>收藏的题目可随时单独刷</small></div>'
       +   '<div class="cnt"><b>' + fN + '</b></div></button>'
+      + '<button class="mcard" data-go="history" style="--x:0"><div class="mi" style="background:var(--warn-soft)">🕘</div>'
+      +   '<div><b>练习回顾</b><small>每次练习的历史记录，点进去逐题看对错</small></div>'
+      +   '<div class="cnt"><b>' + hCnt + '</b> 次</div></button>'
       + '</div>';
-    html += '<details class="mobile-tip"><summary>怎么发到手机上刷？</summary>'
-      + '<div><b>方法一（推荐，随时能刷）</b>：把这个文件 <b>shuati.html</b> 发到微信「文件传输助手」——'
-      + '安卓手机点开文件 → 右上「…」→ 用其他应用打开 → 选 Chrome / Edge；'
-      + 'iPhone 点开文件 → 右上「…」→ 存储到「文件」→ 在文件 App 里长按它 → 共享 → 用 Safari 打开。'
-      + '<br><b>方法二（同一 WiFi）</b>：双击电脑上的 <b>启动手机刷题.bat</b>（黑窗口别关），'
-      + '手机浏览器打开窗口里显示的 <b>http://电脑IP:8000/</b>。'
-      + '<br><b>方法三（公网链接）</b>：把同目录的 <b>刷题-上传部署.zip</b> 拖到 netlify.com/drop，'
-      + '几秒后得到 https 链接，微信里发给自己点开即可（不依赖电脑）。'
-      + '<br>进度、错题本存在各自浏览器里，手机和电脑分别记录。</div></details>';
+
     view.innerHTML = html;
     view.querySelectorAll('.mcard').forEach(function(el){
       el.addEventListener('click', function(){
         var go = el.getAttribute('data-go');
         if (go === 'select') renderSelect();
         else if (go === 'wrong') { ST.tab = 'todo'; renderWrong(); }
+        else if (go === 'history') renderHistory();
         else renderFav();
       });
     });
@@ -730,6 +729,8 @@
     ST.review = false;
     ST.navOpen = false;
     ST.unsureOnly = false;
+    ST.sessionSaved = false;
+    ST.replay = false;
     ST.ans = qs.map(function(it){ return { order: buildOrder(it.q), picked: [], flagged: false, locked: false, ok: null }; });
     renderQuiz();
   }
@@ -748,6 +749,19 @@
   }
 
   /* ---------- 做题 ---------- */
+  function qstrip(){
+    var out = '<div class="qstrip">';
+    for (var i = 0; i < ST.queue.length; i++){
+      var a = ST.ans[i], cls = 'qdot';
+      if (a.flagged) cls += ' flag';
+      if (a.ok === true) cls += ' right';
+      else if (a.ok === false) cls += ' wrong';
+      if (i === ST.pos) cls += ' cur';
+      out += '<button class="' + cls + '" data-i="' + i + '">' + (i + 1) + '</button>';
+    }
+    return out + '</div>';
+  }
+
   function renderQuiz(keepScroll){
     ST.view = 'quiz';
     btnBack.style.display = '';
@@ -786,6 +800,8 @@
       + (!reviewing ? '<button class="nbtn flag' + (a.flagged ? ' on' : '') + '" id="flag">' + (a.flagged ? '🚩 已标记' : '🚩 不确定') + '</button>' : '')
       + (reviewing ? '<span class="nbtn" style="cursor:default;opacity:.85">本题' + (a.ok ? ' 答对' : ' 答错') + '</span>' : '')
       + '</div>';
+
+    if (reviewing) html += qstrip();
 
     html += '<div class="qcard"><div class="tags">'
       + '<span class="tag">' + esc(typeName(q.type)) + '</span>'
@@ -828,8 +844,8 @@
     var isLast = ST.pos === ST.queue.length - 1;
     html += '<div class="act">';
     if (reviewing){
-      html += '<button class="btn" id="nextBtn2">' + (isLast ? '返回结果' : '下一题') + '</button>';
-      html += '<button class="btn sec" id="backResult">返回结果</button>';
+      html += '<button class="btn" id="nextBtn2">' + (isLast ? (ST.replay ? '返回历史' : '返回结果') : '下一题') + '</button>';
+      html += '<button class="btn sec" id="backResult">' + (ST.replay ? '返回历史' : '返回结果') + '</button>';
     } else if (ST.paperMode){
       html += '<button class="btn" id="nextBtn2">' + (isLast ? '交卷批改' : '下一题（提交后统一批改）') + '</button>';
       html += '<button class="btn sec" id="openNav2">题号</button>';
@@ -884,7 +900,7 @@
     var n2 = view.querySelector('#nextBtn2');
     if (n2) n2.addEventListener('click', function(){
       if (reviewing){
-        if (isLast) renderResult();
+        if (isLast){ if (ST.replay) renderHistory(); else renderResult(); }
         else { ST.pos++; renderQuiz(); }
         return;
       }
@@ -897,7 +913,14 @@
       else { ST.pos++; ST.clearedTip = false; renderQuiz(); }
     });
     var br = view.querySelector('#backResult');
-    if (br) br.addEventListener('click', renderResult);
+    if (br) br.addEventListener('click', function(){ if (ST.replay) renderHistory(); else renderResult(); });
+
+    view.querySelectorAll('.qdot').forEach(function(el){
+      el.addEventListener('click', function(){
+        var i = parseInt(el.getAttribute('data-i'), 10);
+        if (!isNaN(i)){ ST.pos = i; ST.clearedTip = false; renderQuiz(); }
+      });
+    });
 
     // 导航面板事件
     if (ST.navOpen){
@@ -1034,6 +1057,98 @@
   }
 
   /* ---------- 结果 ---------- */
+  function modeName(m){
+    return m === 'todo' ? '错题本 · 待刷' : m === 'history' ? '错题本 · 历史'
+         : m === 'unsure' ? '错题本 · 不确定' : m === 'fav' ? '我的收藏' : '按章节 / 作业练习';
+  }
+  function recordSession(ok, total, pct, score, full, flagN){
+    if (ST.sessionSaved) return;
+    ST.sessionSaved = true;
+    var items = [];
+    for (var i = 0; i < ST.log.length; i++){
+      var r = ST.log[i];
+      items.push({ q: r.qid, ok: !!r.ok, picked: r.pickedKeys || [], flag: !!(ST.ans[r.idx] && ST.ans[r.idx].flagged) });
+    }
+    var s = {
+      id: 'S' + Date.now(), at: Date.now(), mode: ST.mode, title: modeName(ST.mode),
+      total: total, ok: ok, pct: pct, score: Math.round(score * 10) / 10, full: Math.round(full * 10) / 10,
+      flagged: flagN, items: items
+    };
+    if (!Array.isArray(ST.store.sessions)) ST.store.sessions = [];
+    ST.store.sessions.unshift(s);
+    if (ST.store.sessions.length > 60) ST.store.sessions.length = 60;
+    save();
+  }
+  function replaySession(s){
+    var qs = [], ans = [];
+    for (var i = 0; i < (s.items || []).length; i++){
+      var it = QMAP[s.items[i].q];
+      if (!it) continue;
+      var q = it.q, order = [], picked = [];
+      for (var k = 0; k < q.opts.length; k++) order.push(k);
+      (s.items[i].picked || []).forEach(function(letter){
+        for (var z = 0; z < order.length; z++) if (q.opts[order[z]].k === letter) picked.push(z);
+      });
+      qs.push(it);
+      ans.push({ order: order, picked: picked, flagged: !!s.items[i].flag, locked: true, ok: !!s.items[i].ok });
+    }
+    if (!qs.length){ flash('这次记录里的题目已不在题库中'); return; }
+    ST.mode = s.mode || 'normal';
+    ST.queue = qs; ST.pos = 0; ST.ans = ans;
+    ST.log = s.items.map(function(x, i){ return { qid: x.q, idx: i, ok: !!x.ok, pickedKeys: x.picked || [] }; });
+    ST.submitted = true; ST.review = true; ST.replay = true;
+    ST.sessionSaved = true; ST.navOpen = false; ST.clearedTip = false;
+    renderQuiz();
+  }
+
+  function renderHistory(){
+    ST.view = 'history';
+    subtitle.textContent = '练习回顾 · 历史记录';
+    btnBack.style.display = '';
+    var list = ST.store.sessions || [];
+    var html = '<div class="hero" style="padding-top:14px"><h1>练习回顾</h1>'
+      + '<p>每次做完的练习都会留一条记录，点进去能逐题看对错（最近 60 次）。</p></div>';
+    html += '<div class="toolbar" style="margin-top:6px">'
+      + '<span class="hint-inline">共 <b>' + list.length + '</b> 条记录</span>'
+      + '<div class="sp"></div>'
+      + (list.length ? '<button class="btn sm sec" id="clearHist2">清空记录</button>' : '')
+      + '</div>';
+    if (!list.length){
+      html += '<div class="empty"><b>还没有练习记录</b>做完一次练习（交卷或逐题提交到结果页）后就会自动记一条</div>';
+    } else {
+      for (var i = 0; i < list.length; i++){
+        var s = list[i];
+        var d = new Date(s.at);
+        var pad = function(n){ return (n < 10 ? '0' : '') + n; };
+        var when = (d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+        var color = s.pct >= 80 ? 'var(--ok)' : (s.pct >= 60 ? 'var(--warn)' : 'var(--bad)');
+        html += '<div class="hist" data-sid="' + esc(s.id) + '">'
+          + '<div class="h-pct" style="color:' + color + '">' + s.pct + '%</div>'
+          + '<div class="h-main"><div class="h-t">' + esc(s.title) + '</div>'
+          + '<div class="h-m"><span>' + when + '</span>'
+          + '<span>' + s.total + ' 题 · 对 ' + s.ok + ' · 错 ' + (s.total - s.ok) + '</span>'
+          + (s.flagged ? '<span class="badge ok">不确定 ' + s.flagged + '</span>' : '')
+          + '<span>得分 ' + s.score + ' / ' + s.full + '</span></div></div>'
+          + '<div class="h-go">查看 ›</div></div>';
+      }
+    }
+    view.innerHTML = html;
+    view.querySelectorAll('.hist').forEach(function(el){
+      el.addEventListener('click', function(){
+        var sid = el.getAttribute('data-sid');
+        for (var i = 0; i < ST.store.sessions.length; i++){
+          if (ST.store.sessions[i].id === sid) { replaySession(ST.store.sessions[i]); return; }
+        }
+      });
+    });
+    var ch = view.querySelector('#clearHist2');
+    if (ch) ch.addEventListener('click', function(){
+      if (!confirm('清空全部练习记录？（不影响错题本和收藏）')) return;
+      ST.store.sessions = []; save(); renderHistory();
+    });
+    bar.innerHTML = '';
+  }
+
   function renderResult(){
     ST.view = 'result';
     btnBack.style.display = '';
@@ -1047,6 +1162,7 @@
     }
     for (var j = 0; j < ST.ans.length; j++) if (ST.ans[j].flagged) flagN++;
     var pct = total ? Math.round(ok / total * 100) : 0;
+    recordSession(ok, total, pct, score, full, flagN);
     subtitle.textContent = '本次练习结果';
     var html = '<div class="hero" style="padding-top:18px"><h1>练习完成</h1>'
       + '<p>共 ' + total + ' 题，答对 ' + ok + ' 题' + (wrong.length ? '，错 ' + wrong.length + ' 题' : '，全对')
@@ -1071,18 +1187,29 @@
       html += '<div class="h2">错题回顾<span class="ln"></span></div><div class="rlist">';
       for (var k = 0; k < wrong.length; k++){
         var w = wrong[k], qq = QMAP[w.qid].q, gid = QMAP[w.qid].gid;
-        html += '<div class="ritem"><div class="rs"><span class="qt">第' + gid + '次·' + esc(typeName(qq.type)) + '</span>'
+        var isFlag = !!(ST.ans[w.idx] && ST.ans[w.idx].flagged);
+        html += '<div class="ritem clickable" data-i="' + w.idx + '"><div class="rs">'
+          + '<span class="badge bad">错</span> '
+          + (isFlag ? '<span class="badge ok">不确定</span> ' : '')
+          + '<span class="qt">第' + gid + '次·' + esc(typeName(qq.type)) + '</span>'
           + esc(qq.stem) + '</div><div class="ra">你的答案：<span class="y">'
           + (w.pickedKeys.length ? esc(w.pickedKeys.join(' ')) : '未作答')
           + '</span>　正确答案：<span class="c">' + esc(letters(qq.ans).join(' ')) + '</span>'
-          + (ST.ans[w.idx] && ST.ans[w.idx].flagged ? '　🚩 不确定' : '') + '</div></div>';
+          + '<span class="hint-inline">　点击查看这道题 ›</span></div></div>';
       }
       html += '</div>';
     }
     view.innerHTML = html;
 
     view.querySelector('#reviewAll').addEventListener('click', function(){
-      ST.review = true; ST.pos = 0; renderQuiz();
+      ST.replay = false; ST.review = true; ST.pos = 0; renderQuiz();
+    });
+    view.querySelectorAll('.ritem.clickable').forEach(function(el){
+      el.addEventListener('click', function(){
+        var i = parseInt(el.getAttribute('data-i'), 10);
+        if (isNaN(i)) return;
+        ST.replay = false; ST.review = true; ST.pos = i; renderQuiz();
+      });
     });
     var rd = view.querySelector('#redo');
     if (rd) rd.addEventListener('click', function(){
@@ -1104,7 +1231,7 @@
   function goBack(){
     if (ST.view === 'home') return;
     if (ST.view === 'quiz'){
-      if (ST.review){ return renderResult(); }
+      if (ST.review){ return ST.replay ? renderHistory() : renderResult(); }
       var answered = 0;
       for (var i = 0; i < ST.ans.length; i++) if (ST.ans[i].picked.length) answered++;
       if (answered && !confirm('正在做题，返回会丢弃本次进度，确定返回？')) return;
