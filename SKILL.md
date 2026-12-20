@@ -147,8 +147,11 @@ python selftest.py "刷题.html"                        # 自检（静态必过�
 1. `git add -A && git commit -m "feat: 一句话说明"`（署名用仓库主人的 GitHub 用户名/邮箱）
 2. `git tag -a vX.Y -m "一句话说明" && git push origin main --tags` —— Tags 页出现新版本号 = 这次真的发布了
 3. 同步更新 README 顶部 version 徽章的版本号，并在本文件第 9 节版本记录补一行
+4. **重建 `docs/release/` 里的三个 zip**（demo / skill / templates），一并提交——这样即使没建 Release，别人也能从仓库目录直接下到最新包
 
 仓库主人自查路径：仓库首页最新提交说明 → 右侧 Commits 数字 → `/commits/main` → `/tags` → 本文件第 9 节。
+
+**变更怎么看**：`Releases → 某个版本 → What's Changed` 只存在于 Release 页面（tag 页里没有）。手动建 Release 时点 **Generate release notes** 会汇总这段时间的提交；若列表为空，直接粘贴 `docs/RELEASE_NOTES-*.md`。两次发布之间的精确差异用 `/compare/v旧...v新` 查看；文字版 changelog 就是本文件第 9 节。
 
 `.github/workflows/ci.yml` 在每次 push main 时跑语法检查 + 构建示例 + 产物自检；`release.yml` 在推 `v*` 标签时自动打包三个 zip（demo / skill / templates）并创建 GitHub Release —— 所以只需 `git push --tags`，下载页资产会自动出现。
 
