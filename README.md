@@ -10,6 +10,35 @@
 
 ![首页](docs/screenshots/home.png)
 
+## 让别的 AI 装上这个 skill（可直接复制）
+
+把下面任意一段 + 仓库地址发给那个 AI，它就懂你要它干什么。
+
+**A. 会执行命令的 AI（Claude Code / Codex CLI / DSH / Cursor 等）**
+
+> 请安装并使用这个技能：`https://github.com/chengzhuohao99-dev/quiz-forge`
+>
+> 1. 安装到你的技能目录：
+>    - 通用 / DSH：`git clone --depth 1 https://github.com/chengzhuohao99-dev/quiz-forge.git ~/.agents/skills/quiz-forge`
+>      （Windows：`%USERPROFILE%\.agents\skills\quiz-forge`）
+>    - Claude Code：`~/.claude/skills/quiz-forge`
+> 2. 读 `SKILL.md`，按里面的流程把题库做成刷题网页。
+> 3. 如果连不上 GitHub，改用 CDN：
+>    `https://fastly.jsdelivr.net/gh/chengzhuohao99-dev/quiz-forge@main/SKILL.md`
+>    以及同目录 `templates/` 下的 `template.html`、`app.js`、`parse_qbank.py`、`build.py`、`selftest.py`。
+
+**B. 只能读网页、不能装东西的 AI（网页版助手）**
+
+> 请阅读这份技能说明并据此工作：
+> `https://fastly.jsdelivr.net/gh/chengzhuohao99-dev/quiz-forge@main/SKILL.md`
+> 需要的模板脚本在同一个仓库的 `templates/` 目录下，按 SKILL.md 第 1 节的命令流程执行即可。
+
+**C. 最省事的一句话**
+
+> 用 quiz-forge（`https://github.com/chengzhuohao99-dev/quiz-forge`）把这个题库做成刷题网页。
+
+装完可以让它自检一句：**「确认你能看到 quiz-forge 这个技能，并说出它支持哪几种错题本」**——答得出待刷 / 历史 / 不确定三栏，就说明装对了。
+
 ## 为什么好用
 
 - **单文件**：一个 `.html` 装下全部题目和逻辑，发给同学、拖到手机都能用
