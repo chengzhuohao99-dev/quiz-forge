@@ -3,6 +3,8 @@
 > 把一份题库文件，变成能刷的网页：**一次生成、离线可用、手机也能刷**。
 
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![skill](https://img.shields.io/badge/AI%20skill-SKILL.md-8b5cf6)](SKILL.md)
+[![single file](https://img.shields.io/badge/output-single%20HTML-16a34a)](#为什么好用)
 
 一个面向学生的题库转换器 + 单文件刷题程序。给它 `题库.docx`，它给你一个双击就能做的刷题网页（数据全部内嵌，没有任何依赖、不需要服务器、不需要联网）。
 
@@ -171,6 +173,14 @@ quiz-forge/
 
 **Q：题库里有 6 个选项的题？**
 支持 A–H，解析、渲染、键盘都覆盖。
+
+## 作为 AI 技能的原理
+
+`SKILL.md` 是通用的技能描述文件（YAML frontmatter + 正文），DSH、Claude Code、Codex 等支持 "skills 目录 + SKILL.md" 约定的框架都能加载。装到对应目录后，AI 在遇到「题库 / 刷题页 / 错题本」这类请求时就会自动命中并套用本文档里的做法：
+
+- DSH 的技能来源按优先级：项目 `.agents/skills`（200）> 用户 `.agents/skills`（500）> 随包 bundled（600）
+- 有文件监听：装完不必重启，目录一出现就能被列出
+- 技能名必须 kebab-case，目录名即技能名（`quiz-forge`），且不支持 `**/SKILL.md` 递归发现
 
 ## License
 

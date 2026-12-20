@@ -3,23 +3,24 @@ __pycache__/
 *.py[cod]
 .venv/
 
-# 生成物
+# 鐢熸垚鐗?
 __selftest__*
 *.tmp
 *qbank.json
 !examples/sample.qbank.json
-*刷题.html
+*鍒烽.html
 index.html
+!index.html
 shuati.html
 *.zip
 
-# 题库原件（可能含个人资料，不入库）
+# 棰樺簱鍘熶欢锛堝彲鑳藉惈涓汉璧勬枡锛屼笉鍏ュ簱锛?
 *.docx
 *.pdf
 *.xls
 *.xlsx
 
-# 系统
+# 绯荤粺
 .DS_Store
 Thumbs.db
 desktop.ini
