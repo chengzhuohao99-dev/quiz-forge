@@ -5,6 +5,7 @@
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![skill](https://img.shields.io/badge/AI%20skill-SKILL.md-8b5cf6)](SKILL.md)
 [![single file](https://img.shields.io/badge/output-single%20HTML-16a34a)](#为什么好用)
+[![version](https://img.shields.io/badge/version-v8-2563eb)](https://github.com/chengzhuohao99-dev/quiz-forge/releases)
 
 一个面向学生的题库转换器 + 单文件刷题程序。给它 `题库.docx`，它给你一个双击就能做的刷题网页（数据全部内嵌，没有任何依赖、不需要服务器、不需要联网）。
 
