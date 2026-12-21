@@ -200,6 +200,7 @@ python build.py --qbank qbank.json --out "刷题.html"
 | v8.1 | 2026-12-20 | 文档：迭代流程新增「发布三步」（commit → tag → 徽章/版本记录），统一发布纪律 |
 | v9 | 2026-12-20 | 工程化：GitHub Actions（CI 自检 + 打 tag 自动发布三个 zip 资产）、新增 start-mobile.sh / start-mobile.bat、README 增加 Releases 下载段与跨平台说明、修复 build.py 输出名为 index.html 时自复制报错 |
 | v9.1 / v9.2.x | 2026-12-20 | 发布工程化：`docs/release/` 预置三个 zip、`docs/workflows/` 提供 CI 与自动发布工作流、`tools/ci_check.py` 产物自检；启用 GitHub Actions 后推 `v*` 标签即自动打包并创建 Release（中文说明来自 `docs/RELEASE_NOTES-<tag>.md`）；修 `build.py` 输出目录不存在时崩溃 |
+| v10.0.0 | 2026-12-21 | 新增 parse_qbank_xlsx.py（Excel/CSV 题库，按知识点分组、支持解析列）；答题反馈区显示「解析」；界面文案支持「作业/知识点」两种分组单位 |
 | v4 | 2026-12-20 | 出题方式「按顺序 / 随机抽取」与题数解耦（`pickMode` + `pickPool`） |
 | v3 | 2026-12-20 | 交卷后统一批改、题号导航、上一题、🚩不确定栏、错题本多来源抽题、结果页回看、存储自检 |
 | v2 | 2026-12-20 | 待刷/历史双错题本、收藏、选项乱序（order 映射）、手机交付物 |

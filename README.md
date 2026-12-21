@@ -7,7 +7,7 @@
 [![single file](https://img.shields.io/badge/output-single%20HTML-16a34a)](#为什么好用)
 [![CI](https://github.com/chengzhuohao99-dev/quiz-forge/actions/workflows/ci.yml/badge.svg)](https://github.com/chengzhuohao99-dev/quiz-forge/actions)
 [![latest release](https://img.shields.io/badge/release-v9.2.2-16a34a)](https://github.com/chengzhuohao99-dev/quiz-forge/releases/latest)
-[![version](https://img.shields.io/badge/version-v9.2.2-2563eb)](https://github.com/chengzhuohao99-dev/quiz-forge/releases)
+[![version](https://img.shields.io/badge/version-v10.0.0-2563eb)](https://github.com/chengzhuohao99-dev/quiz-forge/releases)
 
 一个面向学生的题库转换器 + 单文件刷题程序。给它 `题库.docx`，它给你一个双击就能做的刷题网页（数据全部内嵌，没有任何依赖、不需要服务器、不需要联网）。
 
