@@ -490,6 +490,44 @@
   "语言": "言語"
  }
 };
+
+  /* ---------- 补充词条（卡片副标题 / 动态后缀 / 空态提示） ---------- */
+  (function(){
+    var EXTRA = {
+    "电气设备题库": { en: "Electrical Equipment Bank", fr: "Banque de matériel électrique", ru: "База электрооборудования", ja: "電気設備問題集" },
+    " 题": { en: " questions", fr: " questions", ru: " вопросов", ja: " 問" },
+    " 次": { en: " times", fr: " fois", ru: " раз", ja: " 回" },
+    "待刷": { en: "To redo", fr: "À refaire", ru: "К повтору", ja: "要復習" },
+    "历史": { en: "History", fr: "Historique", ru: "История", ja: "履歴" },
+    "已过关": { en: "Passed", fr: "Réussi", ru: "Пройдено", ja: "クリア" },
+    "选章节定题数，随机抽题乱序刷": { en: "Pick chapters, set the count, practise in random order", fr: "Choisissez les chapitres et le nombre, révisez au hasard", ru: "Выберите главы и число вопросов, тренируйтесь в случайном порядке", ja: "章を選び、問題数を決めてランダムに演習" },
+    "收藏的题目可随时单独刷": { en: "Practise your starred questions anytime", fr: "Révisez vos favoris à tout moment", ru: "Повторяйте избранные вопросы в любое время", ja: "お気に入りの問題をいつでも演習" },
+    "题干和选项里都能搜，命中就列出来": { en: "Search stems and options — every hit is listed", fr: "Recherchez dans les questions et les options", ru: "Поиск по вопросам и вариантам", ja: "問題文と選択肢を検索" },
+    "每次练习的历史记录，点进去逐题看对错": { en: "History of every practice — open one to review each answer", fr: "Historique de chaque séance : ouvrez pour tout revoir", ru: "История каждой тренировки — откройте и просмотрите", ja: "演習の履歴。開くと1問ずつ確認できます" },
+    "本地记录可用：错题本、不确定、收藏、进度都会保存在这台设备这个浏览器里（清浏览器数据会丢）": { en: "Local storage works: wrong book, unsure, stars and progress stay in this browser on this device (clearing browser data will erase them)", fr: "Stockage local actif : cahier d'erreurs, incertains, favoris et progression restent dans ce navigateur sur cet appareil (effacer les données du navigateur les supprime)", ru: "Локальное хранилище работает: ошибки, неуверенные, избранное и прогресс хранятся в этом браузере на этом устройстве (очистка данных браузера их удалит)", ja: "ローカル保存が使えます：間違いノート・不確か・お気に入り・進捗はこの端末のこのブラウザに保存されます（ブラウザデータを消すと失われます）" },
+    "待刷错题本是空的": { en: "Your to-redo list is empty", fr: "Aucune erreur à refaire", ru: "Список к повтору пуст", ja: "要復習はありません" },
+    "刷题时答错或跳过的题会自动进来": { en: "Questions you get wrong or skip land here automatically", fr: "Les questions ratées ou passées arrivent ici automatiquement", ru: "Неверные и пропущенные вопросы попадают сюда", ja: "間違えた問題やスキップした問題がここに入ります" },
+    "历史错题本是空的": { en: "Your history is empty", fr: "L'historique est vide", ru: "История пуста", ja: "履歴はありません" },
+    "答错过的题会永久记在这里": { en: "Every question you once got wrong stays here forever", fr: "Chaque question ratée reste ici pour toujours", ru: "Каждый неверный вопрос остаётся здесь навсегда", ja: "一度間違えた問題はここに残ります" },
+    "还没有不确定题": { en: "No unsure questions yet", fr: "Aucune question incertaine", ru: "Неуверенных пока нет", ja: "不確かな問題はまだありません" },
+    "做题时点「🚩 不确定」就会记在这里，交卷后也能回看": { en: "Tap the 🚩 unsure button while practising and it is kept here", fr: "Appuyez sur 🚩 pendant la révision, la question est conservée ici", ru: "Нажмите 🚩 во время тренировки — вопрос сохранится здесь", ja: "演習中に🚩を押すとここに記録されます" },
+    "题干命中": { en: "Stem hit", fr: "Question trouvée", ru: "Совпадение в вопросе", ja: "問題文に一致" },
+    "题干": { en: "Stem", fr: "Énoncé", ru: "Вопрос", ja: "問題文" },
+    "命中": { en: "hit", fr: "trouvé", ru: "совпадение", ja: "一致" },
+    "次": { en: "times", fr: "fois", ru: "раз", ja: "回" },
+    "乱序刷题": { en: "Random practice", fr: "Révision aléatoire", ru: "Случайная тренировка", ja: "ランダム演習" },
+    "收藏": { en: "Stars", fr: "Favoris", ru: "Избранное", ja: "お気に入り" }
+    };
+    for (var zh in EXTRA){
+      var m = EXTRA[zh];
+      var per = { en: {}, fr: {}, ru: {}, ja: {} };
+      for (var l in per) per[l][zh] = m[l];
+      for (var l2 in per){
+        DICT[l2] = DICT[l2] || {};
+        for (var k in per[l2]) DICT[l2][k] = per[l2][k];
+      }
+    }
+  })();
   var I18N_KEYS = (function(){
     var keys = {};
     for (var l in DICT) for (var k in DICT[l]) keys[k] = 1;
@@ -512,6 +550,13 @@
       }
       if (out !== s) n.nodeValue = out;
     }
+  }
+
+  function applyI18nPage(){
+    applyI18n(view);
+    applyI18n(bar);
+    var top = document.querySelector('.top-in');
+    if (top) applyI18n(top);
   }
 
   function setLang(code){
@@ -582,8 +627,8 @@
       }
     }
     view.innerHTML = html;
-    applyI18n(view);
-    applyI18n(view);
+    applyI18nPage();
+    applyI18nPage();
     var inp = view.querySelector('#kw');
     if (inp){
       inp.addEventListener('input', function(){
@@ -651,7 +696,7 @@
     }
     html += '</div>';
     view.innerHTML = html;
-    applyI18n(view);
+    applyI18nPage();
     view.querySelectorAll('[data-lang]').forEach(function(el){
       el.addEventListener('click', function(){ setLang(el.getAttribute('data-lang')); });
     });
@@ -758,7 +803,7 @@
       html += '</section>';
     }
     view.innerHTML = html;
-    applyI18n(view);
+    applyI18nPage();
 
     view.querySelectorAll('.sess').forEach(function(el){
       el.addEventListener('click', function(){
@@ -951,7 +996,7 @@
       }
     }
     view.innerHTML = html;
-    applyI18n(view);
+    applyI18nPage();
 
     view.querySelectorAll('.tab').forEach(function(el){
       el.addEventListener('click', function(){
@@ -1126,7 +1171,7 @@
       }
     }
     view.innerHTML = html;
-    applyI18n(view);
+    applyI18nPage();
     view.querySelectorAll('[data-fav]').forEach(function(el){
       el.addEventListener('click', function(){ toggleFav(el.getAttribute('data-fav')); renderFav(); });
     });
@@ -1346,7 +1391,7 @@
 
     if (ST.navOpen) html += navSheet(doneN, flagN);
     view.innerHTML = html;
-    applyI18n(view);
+    applyI18nPage();
 
     view.querySelectorAll('.opt').forEach(function(el){
       el.addEventListener('click', function(){
@@ -1618,7 +1663,7 @@
       }
     }
     view.innerHTML = html;
-    applyI18n(view);
+    applyI18nPage();
     view.querySelectorAll('.hist').forEach(function(el){
       el.addEventListener('click', function(){
         var sid = el.getAttribute('data-sid');
@@ -1686,7 +1731,7 @@
       html += '</div>';
     }
     view.innerHTML = html;
-    applyI18n(view);
+    applyI18nPage();
 
     view.querySelector('#reviewAll').addEventListener('click', function(){
       ST.replay = false; ST.review = true; ST.pos = 0; renderQuiz();
