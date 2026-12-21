@@ -67,6 +67,19 @@
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
   function typeName(t){ return t === '多选题' ? '多选题' : (t === '判断题' ? '判断题' : '单选题'); }
+  // 分组单位：docx 题库是「作业」，Excel 题库按知识点分组时传 meta.unit='个知识点'
+  function metaUnit(){ return DATA.meta.unit || '次作业'; }
+  function sessLabel(g){
+    if (!g) return '';
+    if (g.label) return g.label;
+    return '第 ' + g.id + ' ' + (DATA.meta.unit === '个知识点' ? '个知识点' : '次作业');
+  }
+  function sessShort(gid){
+    var g = null;
+    for (var i = 0; i < G.length; i++) if (G[i].id === gid) { g = G[i]; break; }
+    if (g && g.label) return g.label;
+    return '第' + gid + '次';
+  }
   function letters(a){ return a ? a.split('') : []; }
   function sameSet(a, b){
     if (a.length !== b.length) return false;
@@ -151,7 +164,7 @@
     var tN = todoIds().length, hN = historyIds().length, fN = favIds().length, uN = unsureIds().length;
     var hCnt = (ST.store.sessions || []).length;
     var html = '<div class="hero"><h1>电气设备题库</h1><p>'
-      + DATA.meta.sessions + ' 次作业 · ' + DATA.meta.chapters + ' 个章节 · 共 ' + DATA.meta.total + ' 题</p></div>';
+      + DATA.meta.sessions + ' ' + metaUnit() + ' · ' + DATA.meta.chapters + ' 个章节 · 共 ' + DATA.meta.total + ' 题</p></div>';
     html += '<div class="stats">'
       + '<div class="stat"><b>' + DATA.meta.total + '</b><span>题目总数</span></div>'
       + '<div class="stat"><b>' + tN + '</b><span>待刷错题</span></div>'
@@ -199,7 +212,7 @@
     btnBack.style.display = '';
     var html = '<div class="hero"><h1>选要刷的内容</h1>'
       + '<p>点章节可整章选中，也可以只勾某几次作业；设定题数会从已选范围里随机抽题。'
-      + '共 ' + DATA.meta.sessions + ' 次作业 · ' + DATA.meta.total + ' 题 · ' + DATA.meta.chapters + ' 个章节。</p></div>';
+      + '共 ' + DATA.meta.sessions + ' ' + metaUnit() + ' · ' + DATA.meta.total + ' 题 · ' + DATA.meta.chapters + ' 个章节。</p></div>';
     html += '<div class="toolbar">'
       + '<button class="btn sm sec" data-act="all">全选全部</button>'
       + '<button class="btn sm sec" data-act="none">清空选择</button>'
@@ -264,7 +277,7 @@
            + '<div class="cb">' + (onN === item.list.length ? '✓' : '') + '</div>'
            + '<div class="ch-idx">' + item.idx + '</div>'
            + '<div class="ch-name">' + esc(c) + '</div>'
-           + '<div class="ch-meta">' + item.list.length + ' 次作业 · ' + total + ' 题</div></div>';
+           + '<div class="ch-meta">' + item.list.length + ' ' + metaUnit() + ' · ' + total + ' 题</div></div>';
       for (var j = 0; j < item.list.length; j++){
         var gg = item.list[j], on = !!ST.sel[gg.id];
         var tt = {单选题:0, 多选题:0, 判断题:0};
@@ -272,9 +285,10 @@
         html += '<div class="sess' + (on ? ' on' : '') + '" data-gid="' + gg.id + '">'
              + '<div class="cb">' + (on ? '✓' : '') + '</div>'
              + '<div class="sess-main">'
-             +   '<div class="sess-t">第 ' + gg.id + ' 次作业'
+             +   '<div class="sess-t">' + esc(sessLabel(gg))
              +     (gg.hw ? '<span class="pill">' + esc(gg.hw) + '</span>' : '') + '</div>'
-             +   '<div class="sess-s">所属章节：' + esc(gg.chapter) + '　·　单选 ' + tt['单选题']
+             +   '<div class="sess-s">' + (gg.chapter === sessLabel(gg) ? '' : '所属章节：' + esc(gg.chapter) + '　·　')
+           +   '单选 ' + tt['单选题']
              +     ' / 多选 ' + tt['多选题'] + ' / 判断 ' + tt['判断题'] + '</div></div>'
              + '<div class="sess-n">共 <b>' + gg.count + '</b> 题</div></div>';
       }
@@ -389,8 +403,11 @@
     var rt = rangeText(c.questions);
     var willQ = pickCount(c.questions);
     var modeTxt = ST.pickMode === 'order' ? '按顺序' : '随机抽取';
+    var scopeTxt2 = (c.chapters === c.sessions)
+      ? '已选 <b>' + c.sessions + '</b> ' + metaUnit()
+      : '已选 <b>' + c.chapters + '</b> 个章节 · <b>' + c.sessions + '</b> ' + metaUnit();
     bar.innerHTML = '<div class="bar-in">'
-      + '<div class="bar-info">已选 <b>' + c.chapters + '</b> 个章节 · <b>' + c.sessions + '</b> 次作业 · 共 <b>'
+      + '<div class="bar-info">' + scopeTxt2 + ' · 共 <b>'
       + c.questions + '</b> 题<br>范围 <b>' + rt.text + '</b> · 本次 <b>' + modeTxt + '</b>'
       + ' 取 <b>' + willQ + '</b> 题' + (ST.pickMode === 'order' && ST.shuffleQ ? '（做题顺序已打乱）' : '')
       + '</div>'
@@ -456,7 +473,7 @@
         var h = ST.store.wrongHistory[id] || {}, u = ST.store.unsure[id] || {};
         var inTodo = !!ST.store.wrongTodo[id], fav = !!ST.store.fav[id];
         html += '<div class="qitem"><div class="qi-main"><div class="qi-t">' + esc(q.stem) + '</div>'
-          + '<div class="qi-m"><span class="badge">第' + it.gid + '次</span>'
+          + '<div class="qi-m"><span class="badge">' + esc(sessShort(it.gid)) + '</span>'
           + '<span class="badge gray">' + typeName(q.type) + '</span>'
           + (inTodo ? '<span class="badge bad">待刷</span>' : (h.wrong ? '<span class="badge ok">已过关</span>' : ''))
           + (h.wrong ? '<span>错 ' + h.wrong + ' 次' + (h.cleared ? ' · 过关 ' + h.cleared + ' 次' : '') + '</span>' : '')
@@ -635,7 +652,7 @@
       for (var i = 0; i < ids.length; i++){
         var id = ids[i], it = QMAP[id], q = it.q;
         html += '<div class="qitem"><div class="qi-main"><div class="qi-t">' + esc(q.stem) + '</div>'
-          + '<div class="qi-m"><span class="badge">第' + it.gid + '次</span>'
+          + '<div class="qi-m"><span class="badge">' + esc(sessShort(it.gid)) + '</span>'
           + '<span class="badge gray">' + typeName(q.type) + '</span>'
           + '<span>' + esc(it.chapter) + '</span>'
           + (ST.store.wrongHistory[id] ? '<span class="badge bad">曾做错</span>' : '')
@@ -806,8 +823,8 @@
     html += '<div class="qcard"><div class="tags">'
       + '<span class="tag">' + esc(typeName(q.type)) + '</span>'
       + '<span class="tag t2">' + q.score + ' 分</span>'
-      + '<span class="tag t2">第 ' + it.gid + ' 次作业</span>'
-      + '<span class="tag t2">' + esc(it.chapter) + '</span>'
+      + '<span class="tag t2">' + esc(sessLabel(it.session)) + '</span>'
+      + (it.chapter === sessLabel(it.session) ? '' : '<span class="tag t2">' + esc(it.chapter) + '</span>')
       + '<button class="star' + (fav ? ' on' : '') + '" id="fav" title="收藏这道题">' + (fav ? '★' : '☆') + '</button>'
       + '</div><div class="stem">' + esc(q.stem) + '</div><div class="opts">';
 
@@ -835,6 +852,7 @@
            + (a.ok ? '<b>答对了</b>' : (a.picked.length ? '<b>答错了</b>' : '<b>未作答</b>'))
            + '　正确答案：<span class="ans">' + cDisp.join(' ') + '</span>'
            + '　你的选择：<span class="ans">' + (pDisp.length ? pDisp.join(' ') : '未作答') + '</span>'
+           + (q.exp ? '<span class="exp">解析：' + esc(q.exp) + '</span>' : '')
            + (a.flagged ? '<span class="note">🚩 本题已加入「不确定」，交卷后会记录到不确定错题栏</span>' : '')
            + (ST.clearedTip ? '<span class="note">✓ 已从「待刷错题本」移除，历史错题本里仍然保留</span>' : '')
            + '</div>';
