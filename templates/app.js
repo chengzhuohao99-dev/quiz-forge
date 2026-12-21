@@ -18,6 +18,7 @@
     limit: null, paperMode: true,
     queue: [], pos: 0, ans: [], submitted: false, review: false,
     log: [], clearedTip: false, navOpen: false, unsureOnly: false,
+    lang: 'zh', searchKw: '',
     sessionSaved: false, replay: false,
     src: { todo: true, history: false, unsure: false },
     store: { wrongHistory: {}, wrongTodo: {}, fav: {}, unsure: {}, sessions: [] }
@@ -56,6 +57,7 @@
     }catch(e){}
   }
   load();
+  try { var _lg = localStorage.getItem('dqkt-lang'); if (_lg) ST.lang = _lg; } catch (e) {}
 
   var view = document.getElementById('view');
   var bar = document.getElementById('bar');
@@ -157,6 +159,453 @@
   }
 
   /* ---------- 首页 ---------- */
+
+  /* ---------- 界面多语言（题库内容不翻译） ---------- */
+  var LANGS = [
+    { code: 'zh', name: '中文' },
+    { code: 'en', name: 'English' },
+    { code: 'fr', name: 'Français' },
+    { code: 'ru', name: 'Русский' },
+    { code: 'ja', name: '日本語' }
+  ];
+  var DICT = {
+ "en": {
+  "返回": "Back",
+  "刷题": "Quiz",
+  "题目总数": "Questions",
+  "待刷错题": "To redo",
+  "不确定": "Unsure",
+  "已收藏": "Starred",
+  "按章节 / 作业刷题": "Practice by chapter / session",
+  "错题本": "Wrong book",
+  "我的收藏": "My stars",
+  "练习回顾": "History",
+  "怎么发到手机上刷？": "How to open it on a phone",
+  "选要刷的内容": "Choose what to practice",
+  "全选全部": "Select all",
+  "清空选择": "Clear",
+  "打乱选项": "Shuffle options",
+  "交卷后批改": "Grade after submit",
+  "题目范围": "Question range",
+  "从第": "From No.",
+  "到第": "to No.",
+  "整个范围": "Whole range",
+  "按顺序数": "counted in order",
+  "当前": "Current",
+  "限量抽取": "Limit count",
+  "范围内全部": "All in range",
+  "自定义": "Custom",
+  "范围内随机取": "random in range",
+  "不限量，范围内": "no limit, all in range",
+  "题全上": "questions",
+  "出题方式": "Order",
+  "按顺序": "In order",
+  "随机抽取": "Random",
+  "打乱出题顺序": "Shuffle order",
+  "范围内按题库原顺序取题": "take in original order",
+  "范围内随机抽题，题目顺序天然打乱": "random pick, order shuffled",
+  "开始刷": "Start",
+  "已选": "Selected",
+  "个章节": "chapters",
+  "次作业": "session",
+  "共": "Total",
+  "第": "No.",
+  "所属章节": "Chapter",
+  "单选": "Single",
+  "多选": "Multi",
+  "判断": "True/False",
+  "单选题": "Single choice",
+  "多选题": "Multiple choice",
+  "判断题": "True / False",
+  "提交答案": "Submit",
+  "下一题": "Next",
+  "上一题": "Prev",
+  "跳过": "Skip",
+  "查看结果": "Results",
+  "交卷批改": "Submit & grade",
+  "答对了": "Correct",
+  "答错了": "Wrong",
+  "未作答": "No answer",
+  "正确答案": "Answer",
+  "你的选择": "Your answer",
+  "解析": "Explanation",
+  "题目导航": "Question map",
+  "已答": "Answered",
+  "只看不确定": "Unsure only",
+  "继续做题": "Keep going",
+  "关闭": "Close",
+  "清空历史": "Clear history",
+  "练习完成": "Finished",
+  "正确率": "Accuracy",
+  "答对": "Correct",
+  "得分": "Score",
+  "查看本次全部题目": "Review all",
+  "重做错题": "Redo wrong",
+  "回看本次题目（只读）": "Review (read-only)",
+  "搜题": "Search",
+  "搜索题干或选项里的关键词": "Search in questions or options",
+  "没有找到相关题目": "No matching question",
+  "搜到": "Found",
+  "开始刷这道题": "Practice this one",
+  "语言": "Language"
+ },
+ "fr": {
+  "返回": "Retour",
+  "刷题": "Révision",
+  "题目总数": "Questions",
+  "待刷错题": "À refaire",
+  "不确定": "Incertain",
+  "已收藏": "Favoris",
+  "按章节 / 作业刷题": "Réviser par chapitre / séance",
+  "错题本": "Cahier d'erreurs",
+  "我的收藏": "Mes favoris",
+  "练习回顾": "Historique",
+  "怎么发到手机上刷？": "Comment l'ouvrir sur mobile",
+  "选要刷的内容": "Choisir le contenu",
+  "全选全部": "Tout sélectionner",
+  "清空选择": "Effacer",
+  "打乱选项": "Mélanger les options",
+  "交卷后批改": "Correction après envoi",
+  "题目范围": "Plage de questions",
+  "从第": "Du n°",
+  "到第": "au n°",
+  "整个范围": "Toute la plage",
+  "按顺序数": "compté dans l'ordre",
+  "当前": "Actuel",
+  "限量抽取": "Limiter le nombre",
+  "范围内全部": "Tout dans la plage",
+  "自定义": "Personnalisé",
+  "范围内随机取": "aléatoire dans la plage",
+  "不限量，范围内": "sans limite, tout",
+  "题全上": "questions",
+  "出题方式": "Ordre",
+  "按顺序": "Dans l'ordre",
+  "随机抽取": "Aléatoire",
+  "打乱出题顺序": "Mélanger l'ordre",
+  "范围内按题库原顺序取题": "prendre dans l'ordre",
+  "范围内随机抽题，题目顺序天然打乱": "tirage aléatoire",
+  "开始刷": "Commencer",
+  "已选": "Sélectionné",
+  "个章节": "chapitres",
+  "次作业": "séance",
+  "共": "Total",
+  "第": "N°",
+  "所属章节": "Chapitre",
+  "单选": "Unique",
+  "多选": "Multiple",
+  "判断": "Vrai/Faux",
+  "单选题": "Choix unique",
+  "多选题": "Choix multiple",
+  "判断题": "Vrai / Faux",
+  "提交答案": "Valider",
+  "下一题": "Suivant",
+  "上一题": "Précédent",
+  "跳过": "Passer",
+  "查看结果": "Résultats",
+  "交卷批改": "Envoyer",
+  "答对了": "Correct",
+  "答错了": "Faux",
+  "未作答": "Sans réponse",
+  "正确答案": "Réponse",
+  "你的选择": "Votre réponse",
+  "解析": "Explication",
+  "题目导航": "Carte des questions",
+  "已答": "Répondu",
+  "只看不确定": "Incertains seulement",
+  "继续做题": "Continuer",
+  "关闭": "Fermer",
+  "清空历史": "Effacer l'historique",
+  "练习完成": "Terminé",
+  "正确率": "Précision",
+  "答对": "Juste",
+  "得分": "Score",
+  "查看本次全部题目": "Tout revoir",
+  "重做错题": "Refaire les erreurs",
+  "回看本次题目（只读）": "Revoir (lecture seule)",
+  "搜题": "Rechercher",
+  "搜索题干或选项里的关键词": "Chercher dans les questions",
+  "没有找到相关题目": "Aucun résultat",
+  "搜到": "Trouvé",
+  "开始刷这道题": "Réviser cette question",
+  "语言": "Langue"
+ },
+ "ru": {
+  "返回": "Назад",
+  "刷题": "Тренировка",
+  "题目总数": "Вопросы",
+  "待刷错题": "К повтору",
+  "不确定": "Не уверен",
+  "已收藏": "Избранное",
+  "按章节 / 作业刷题": "По главам / занятиям",
+  "错题本": "Ошибки",
+  "我的收藏": "Избранное",
+  "练习回顾": "История",
+  "怎么发到手机上刷？": "Как открыть на телефоне",
+  "选要刷的内容": "Выберите материал",
+  "全选全部": "Выбрать всё",
+  "清空选择": "Очистить",
+  "打乱选项": "Перемешать варианты",
+  "交卷后批改": "Проверка после сдачи",
+  "题目范围": "Диапазон вопросов",
+  "从第": "С №",
+  "到第": "по №",
+  "整个范围": "Весь диапазон",
+  "按顺序数": "по порядку",
+  "当前": "Текущий",
+  "限量抽取": "Ограничить число",
+  "范围内全部": "Всё в диапазоне",
+  "自定义": "Своё",
+  "范围内随机取": "случайно в диапазоне",
+  "不限量，范围内": "без лимита, всё",
+  "题全上": "вопросов",
+  "出题方式": "Порядок",
+  "按顺序": "По порядку",
+  "随机抽取": "Случайно",
+  "打乱出题顺序": "Перемешать порядок",
+  "范围内按题库原顺序取题": "в исходном порядке",
+  "范围内随机抽题，题目顺序天然打乱": "случайная выборка",
+  "开始刷": "Начать",
+  "已选": "Выбрано",
+  "个章节": "глав",
+  "次作业": "занятие",
+  "共": "Всего",
+  "第": "№",
+  "所属章节": "Глава",
+  "单选": "Один",
+  "多选": "Несколько",
+  "判断": "Верно/Неверно",
+  "单选题": "Один ответ",
+  "多选题": "Несколько ответов",
+  "判断题": "Верно / Неверно",
+  "提交答案": "Ответить",
+  "下一题": "Далее",
+  "上一题": "Назад",
+  "跳过": "Пропустить",
+  "查看结果": "Результаты",
+  "交卷批改": "Сдать",
+  "答对了": "Верно",
+  "答错了": "Неверно",
+  "未作答": "Без ответа",
+  "正确答案": "Ответ",
+  "你的选择": "Ваш ответ",
+  "解析": "Объяснение",
+  "题目导航": "Навигация",
+  "已答": "Отвечено",
+  "只看不确定": "Только неуверенные",
+  "继续做题": "Продолжить",
+  "关闭": "Закрыть",
+  "清空历史": "Очистить историю",
+  "练习完成": "Готово",
+  "正确率": "Точность",
+  "答对": "Верно",
+  "得分": "Баллы",
+  "查看本次全部题目": "Все вопросы",
+  "重做错题": "Повторить ошибки",
+  "回看本次题目（只读）": "Просмотр",
+  "搜题": "Поиск",
+  "搜索题干或选项里的关键词": "Поиск по вопросам и вариантам",
+  "没有找到相关题目": "Ничего не найдено",
+  "搜到": "Найдено",
+  "开始刷这道题": "Отработать этот вопрос",
+  "语言": "Язык"
+ },
+ "ja": {
+  "返回": "戻る",
+  "刷题": "クイズ",
+  "题目总数": "問題数",
+  "待刷错题": "要復習",
+  "不确定": "不確か",
+  "已收藏": "お気に入り",
+  "按章节 / 作业刷题": "章・回ごとに演習",
+  "错题本": "間違いノート",
+  "我的收藏": "お気に入り",
+  "练习回顾": "履歴",
+  "怎么发到手机上刷？": "スマホで開く方法",
+  "选要刷的内容": "演習内容を選ぶ",
+  "全选全部": "すべて選択",
+  "清空选择": "クリア",
+  "打乱选项": "選択肢をシャッフル",
+  "交卷后批改": "提出後に採点",
+  "题目范围": "出題範囲",
+  "从第": "第",
+  "到第": "〜第",
+  "整个范围": "全範囲",
+  "按顺序数": "順番に数えて",
+  "当前": "現在",
+  "限量抽取": "問題数を制限",
+  "范围内全部": "範囲内すべて",
+  "自定义": "カスタム",
+  "范围内随机取": "範囲内でランダム",
+  "不限量，范围内": "制限なし、範囲内",
+  "题全上": "問すべて",
+  "出题方式": "出題方法",
+  "按顺序": "順番どおり",
+  "随机抽取": "ランダム",
+  "打乱出题顺序": "出題順をシャッフル",
+  "范围内按题库原顺序取题": "元の順で出題",
+  "范围内随机抽题，题目顺序天然打乱": "ランダムに出題",
+  "开始刷": "開始",
+  "已选": "選択中",
+  "个章节": "章",
+  "次作业": "回",
+  "共": "全",
+  "第": "第",
+  "所属章节": "章",
+  "单选": "単一",
+  "多选": "複数",
+  "判断": "正誤",
+  "单选题": "単一選択",
+  "多选题": "複数選択",
+  "判断题": "正誤問題",
+  "提交答案": "解答する",
+  "下一题": "次へ",
+  "上一题": "前へ",
+  "跳过": "スキップ",
+  "查看结果": "結果を見る",
+  "交卷批改": "提出して採点",
+  "答对了": "正解",
+  "答错了": "不正解",
+  "未作答": "未回答",
+  "正确答案": "正解",
+  "你的选择": "あなたの解答",
+  "解析": "解説",
+  "题目导航": "問題一覧",
+  "已答": "回答済み",
+  "只看不确定": "不確かだけ",
+  "继续做题": "続ける",
+  "关闭": "閉じる",
+  "清空历史": "履歴を消去",
+  "练习完成": "完了",
+  "正确率": "正答率",
+  "答对": "正解",
+  "得分": "得点",
+  "查看本次全部题目": "全問を見直す",
+  "重做错题": "間違いをやり直す",
+  "回看本次题目（只读）": "見直し（閲覧のみ）",
+  "搜题": "検索",
+  "搜索题干或选项里的关键词": "問題文・選択肢を検索",
+  "没有找到相关题目": "該当なし",
+  "搜到": "見つかった",
+  "开始刷这道题": "この問題を解く",
+  "语言": "言語"
+ }
+};
+  var I18N_KEYS = (function(){
+    var keys = {};
+    for (var l in DICT) for (var k in DICT[l]) keys[k] = 1;
+    return Object.keys(keys).sort(function(a, b){ return b.length - a.length; });
+  })();
+
+  function applyI18n(root){
+    if (!ST.lang || ST.lang === 'zh') return;
+    var d = DICT[ST.lang];
+    if (!d || !root) return;
+    var walker = document.createTreeWalker(root, 4, null, false);
+    var n;
+    while ((n = walker.nextNode())){
+      var s = n.nodeValue;
+      if (!s || !/[\u4e00-\u9fa5]/.test(s)) continue;
+      var out = s;
+      for (var i = 0; i < I18N_KEYS.length; i++){
+        var k = I18N_KEYS[i];
+        if (out.indexOf(k) !== -1 && d[k]) out = out.split(k).join(d[k]);
+      }
+      if (out !== s) n.nodeValue = out;
+    }
+  }
+
+  function setLang(code){
+    ST.lang = code;
+    try { localStorage.setItem('dqkt-lang', code); } catch (e) {}
+    renderHome();
+  }
+
+  /* ---------- 搜题：题干 + 选项全文匹配 ---------- */
+  function searchQuestions(kw){
+    var q = (kw || '').trim().toLowerCase();
+    if (!q) return [];
+    var out = [];
+    for (var i = 0; i < ALL.length; i++){
+      var it = ALL[i], item = it.q;
+      var inStem = item.stem.toLowerCase().indexOf(q) !== -1;
+      var hitOpts = [];
+      for (var j = 0; j < item.opts.length; j++){
+        if (item.opts[j].t.toLowerCase().indexOf(q) !== -1) hitOpts.push(item.opts[j].k);
+      }
+      if (inStem || hitOpts.length){
+        out.push({ item: it, inStem: inStem, hitOpts: hitOpts });
+      }
+    }
+    return out;
+  }
+
+  function renderSearch(){
+    ST.view = 'search';
+    btnBack.style.display = '';
+    bar.innerHTML = '';
+    subtitle.textContent = '搜题 · Search';
+    var kw = ST.searchKw || '';
+    var hits = searchQuestions(kw);
+    var html = '<div class="hero" style="padding-top:14px"><h1>搜题</h1>'
+      + '<p>搜索范围：题干 + 全部选项。命中选项也算。</p></div>';
+    html += '<div class="searchbar">'
+      + '<input id="kw" type="search" placeholder="搜索题干或选项里的关键词" value="' + esc(kw) + '">'
+      + '<button class="btn" id="doSearch">搜题</button></div>';
+    if (kw){
+      html += '<div class="toolbar" style="margin-top:4px"><span class="hint-inline">搜到 <b>'
+        + hits.length + '</b> 道题（题干命中 ' + hits.filter(function(h){ return h.inStem; }).length
+        + ' · 仅选项命中 ' + hits.filter(function(h){ return !h.inStem; }).length + '）</span></div>';
+      if (!hits.length){
+        html += '<div class="empty"><b>没有找到相关题目</b>换个关键词试试，比如只输两个字</div>';
+      } else {
+        for (var i = 0; i < hits.length; i++){
+          var h = hits[i], it = h.item, q = it.q;
+          var tagTxt = h.inStem ? '题干命中' : '选项 ' + h.hitOpts.join('/') + ' 命中';
+          html += '<div class="qitem search-hit" data-id="' + esc(q.id) + '">'
+            + '<div class="qi-main"><div class="qi-t">' + esc(q.stem) + '</div>'
+            + '<div class="qi-m"><span class="badge">' + esc(tagTxt) + '</span>'
+            + '<span class="badge gray">' + esc(typeName(q.type)) + '</span>'
+            + '<span class="badge gray">' + esc(sessLabel(it.session)) + '</span>'
+            + '</div>';
+          if (h.hitOpts.length){
+            html += '<div class="qi-m" style="margin-top:4px">';
+            for (var k = 0; k < q.opts.length; k++){
+              var o = q.opts[k];
+              if (o.t.toLowerCase().indexOf(kw.trim().toLowerCase()) !== -1){
+                html += '<span class="badge ok">' + o.k + '. ' + esc(o.t) + '</span>';
+              }
+            }
+            html += '</div>';
+          }
+          html += '</div><div class="h-go">开始刷 ›</div></div>';
+        }
+      }
+    }
+    view.innerHTML = html;
+    applyI18n(view);
+    applyI18n(view);
+    var inp = view.querySelector('#kw');
+    if (inp){
+      inp.addEventListener('input', function(){
+        ST.searchKw = inp.value;
+        renderSearch();
+        var again = view.querySelector('#kw');
+        if (again){ again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+      });
+      inp.addEventListener('keydown', function(e){
+        if (e.key === 'Enter'){ ST.searchKw = inp.value; renderSearch(); }
+      });
+    }
+    view.querySelectorAll('.search-hit').forEach(function(el){
+      el.addEventListener('click', function(){
+        var id = el.getAttribute('data-id'), it = QMAP[id];
+        if (!it) return;
+        begin('search', [it]);
+      });
+    });
+    window.scrollTo({top: 0, behavior: 'instant'});
+  }
+
   function renderHome(){
     ST.view = 'home';
     subtitle.textContent = '错题本 · 不确定 · 收藏 · 乱序刷题';
@@ -187,18 +636,29 @@
       + '<button class="mcard gold" data-go="fav"><div class="mi">⭐</div>'
       +   '<div><b>我的收藏</b><small>收藏的题目可随时单独刷</small></div>'
       +   '<div class="cnt"><b>' + fN + '</b></div></button>'
+      + '<button class="mcard" data-go="search"><div class="mi" style="background:var(--brand-soft)">🔍</div>'
+      +   '<div><b>搜题</b><small>题干和选项里都能搜，命中就列出来</small></div>'
+      +   '<div class="cnt">' + DATA.meta.total + ' 题</div></button>'
       + '<button class="mcard" data-go="history" style="--x:0"><div class="mi" style="background:var(--warn-soft)">🕘</div>'
       +   '<div><b>练习回顾</b><small>每次练习的历史记录，点进去逐题看对错</small></div>'
       +   '<div class="cnt"><b>' + hCnt + '</b> 次</div></button>'
       + '</div>';
 
+    html += '<div class="langrow"><span class="qlabel">语言</span>';
+    for (var li = 0; li < LANGS.length; li++){
+      html += '<button class="chip' + (ST.lang === LANGS[li].code ? ' on' : '') + '" data-lang="'
+        + LANGS[li].code + '">' + LANGS[li].name + '</button>';
+    }
+    html += '</div>';
     view.innerHTML = html;
+    applyI18n(view);
     view.querySelectorAll('.mcard').forEach(function(el){
       el.addEventListener('click', function(){
         var go = el.getAttribute('data-go');
         if (go === 'select') renderSelect();
         else if (go === 'wrong') { ST.tab = 'todo'; renderWrong(); }
         else if (go === 'history') renderHistory();
+        else if (go === 'search') { ST.searchKw = ''; renderSearch(); }
         else renderFav();
       });
     });
@@ -295,6 +755,7 @@
       html += '</section>';
     }
     view.innerHTML = html;
+    applyI18n(view);
 
     view.querySelectorAll('.sess').forEach(function(el){
       el.addEventListener('click', function(){
@@ -487,6 +948,7 @@
       }
     }
     view.innerHTML = html;
+    applyI18n(view);
 
     view.querySelectorAll('.tab').forEach(function(el){
       el.addEventListener('click', function(){
@@ -661,6 +1123,7 @@
       }
     }
     view.innerHTML = html;
+    applyI18n(view);
     view.querySelectorAll('[data-fav]').forEach(function(el){
       el.addEventListener('click', function(){ toggleFav(el.getAttribute('data-fav')); renderFav(); });
     });
@@ -880,6 +1343,7 @@
 
     if (ST.navOpen) html += navSheet(doneN, flagN);
     view.innerHTML = html;
+    applyI18n(view);
 
     view.querySelectorAll('.opt').forEach(function(el){
       el.addEventListener('click', function(){
@@ -1151,6 +1615,7 @@
       }
     }
     view.innerHTML = html;
+    applyI18n(view);
     view.querySelectorAll('.hist').forEach(function(el){
       el.addEventListener('click', function(){
         var sid = el.getAttribute('data-sid');
@@ -1218,6 +1683,7 @@
       html += '</div>';
     }
     view.innerHTML = html;
+    applyI18n(view);
 
     view.querySelector('#reviewAll').addEventListener('click', function(){
       ST.replay = false; ST.review = true; ST.pos = 0; renderQuiz();

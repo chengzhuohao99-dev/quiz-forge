@@ -26,3 +26,6 @@ shuati.html
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# 商业层（不进开源仓库）
+commercial/
