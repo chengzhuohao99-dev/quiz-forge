@@ -516,7 +516,13 @@
     "命中": { en: "hit", fr: "trouvé", ru: "совпадение", ja: "一致" },
     "次": { en: "times", fr: "fois", ru: "раз", ja: "回" },
     "乱序刷题": { en: "Random practice", fr: "Révision aléatoire", ru: "Случайная тренировка", ja: "ランダム演習" },
-    "收藏": { en: "Stars", fr: "Favoris", ru: "Избранное", ja: "お気に入り" }
+    "收藏": { en: "Stars", fr: "Favoris", ru: "Избранное", ja: "お気に入り" },
+    "只刷这题": { en: "This one", fr: "Cette question", ru: "Только этот", ja: "この問題だけ" },
+    "全选": { en: "Select all", fr: "Tout", ru: "Все", ja: "すべて" },
+    "清空": { en: "Clear", fr: "Vider", ru: "Очистить", ja: "クリア" },
+    "点题目可多选": { en: "tap questions to multi-select", fr: "touchez pour sélectionner", ru: "нажмите для выбора", ja: "問題をタップで複数選択" },
+    "点题目可取消": { en: "tap again to deselect", fr: "touchez pour désélectionner", ru: "нажмите ещё раз", ja: "もう一度タップで解除" },
+    "先选题": { en: "Pick first", fr: "Choisir d'abord", ru: "Сначала выберите", ja: "まず選択" }
     };
     for (var zh in EXTRA){
       var m = EXTRA[zh];
@@ -587,26 +593,36 @@
   function renderSearch(){
     ST.view = 'search';
     btnBack.style.display = '';
-    bar.innerHTML = '';
     subtitle.textContent = '搜题 · Search';
     var kw = ST.searchKw || '';
     var hits = searchQuestions(kw);
+    var sel = ST.searchSel || (ST.searchSel = {});
+    var pickedAll = 0;
+    for (var z in sel) if (sel[z]) pickedAll++;
+
     var html = '<div class="hero" style="padding-top:14px"><h1>搜题</h1>'
-      + '<p>搜索范围：题干 + 全部选项。命中选项也算。</p></div>';
+      + '<p>搜索范围：题干 + 全部选项。命中选项也算；点题目可多选，再一起刷。</p></div>';
     html += '<div class="searchbar">'
       + '<input id="kw" type="search" placeholder="搜索题干或选项里的关键词" value="' + esc(kw) + '">'
       + '<button class="btn" id="doSearch">搜题</button></div>';
+
     if (kw){
       html += '<div class="toolbar" style="margin-top:4px"><span class="hint-inline">搜到 <b>'
         + hits.length + '</b> 道题（题干命中 ' + hits.filter(function(h){ return h.inStem; }).length
-        + ' · 仅选项命中 ' + hits.filter(function(h){ return !h.inStem; }).length + '）</span></div>';
+        + ' · 仅选项命中 ' + hits.filter(function(h){ return !h.inStem; }).length + '）</span>'
+        + '<div class="sp"></div>'
+        + '<button class="btn sm sec" id="pickAll">全选</button>'
+        + '<button class="btn sm sec" id="pickNone">清空</button>'
+        + '</div>';
       if (!hits.length){
         html += '<div class="empty"><b>没有找到相关题目</b>换个关键词试试，比如只输两个字</div>';
       } else {
         for (var i = 0; i < hits.length; i++){
           var h = hits[i], it = h.item, q = it.q;
+          var on = !!sel[q.id];
           var tagTxt = h.inStem ? '题干命中' : '选项 ' + h.hitOpts.join('/') + ' 命中';
-          html += '<div class="qitem search-hit" data-id="' + esc(q.id) + '">'
+          html += '<div class="qitem search-hit' + (on ? ' picked' : '') + '" data-id="' + esc(q.id) + '">'
+            + '<div class="pick">' + (on ? '✓' : '') + '</div>'
             + '<div class="qi-main"><div class="qi-t">' + esc(q.stem) + '</div>'
             + '<div class="qi-m"><span class="badge">' + esc(tagTxt) + '</span>'
             + '<span class="badge gray">' + esc(typeName(q.type)) + '</span>'
@@ -622,13 +638,15 @@
             }
             html += '</div>';
           }
-          html += '</div><div class="h-go">开始刷 ›</div></div>';
+          html += '</div>'
+            + '<button class="mini-btn" data-only="' + esc(q.id) + '">只刷这题</button>'
+            + '</div>';
         }
       }
     }
     view.innerHTML = html;
     applyI18nPage();
-    applyI18nPage();
+
     var inp = view.querySelector('#kw');
     if (inp){
       inp.addEventListener('input', function(){
@@ -642,12 +660,52 @@
       });
     }
     view.querySelectorAll('.search-hit').forEach(function(el){
-      el.addEventListener('click', function(){
-        var id = el.getAttribute('data-id'), it = QMAP[id];
-        if (!it) return;
-        begin('search', [it]);
+      el.addEventListener('click', function(e){
+        if (e.target && e.target.getAttribute && e.target.getAttribute('data-only')) return;
+        var id = el.getAttribute('data-id');
+        if (!id || !QMAP[id]) return;
+        if (ST.searchSel[id]) delete ST.searchSel[id]; else ST.searchSel[id] = 1;
+        renderSearch();
       });
     });
+    view.querySelectorAll('[data-only]').forEach(function(el){
+      el.addEventListener('click', function(e){
+        e.stopPropagation();
+        var it = QMAP[el.getAttribute('data-only')];
+        if (it) begin('search', [it]);
+      });
+    });
+    var pa = view.querySelector('#pickAll');
+    if (pa) pa.addEventListener('click', function(){
+      for (var i = 0; i < hits.length; i++) ST.searchSel[hits[i].item.q.id] = 1;
+      renderSearch();
+    });
+    var pn = view.querySelector('#pickNone');
+    if (pn) pn.addEventListener('click', function(){
+      ST.searchSel = {};
+      renderSearch();
+    });
+
+    // 底部：已选 → 一起刷
+    bar.innerHTML = '';
+    var selIds = [], seen = {};
+    for (var id2 in ST.searchSel){
+      if (ST.searchSel[id2] && QMAP[id2] && !seen[id2]){ seen[id2] = 1; selIds.push(id2); }
+    }
+    var n = selIds.length;
+    bar.innerHTML = '<div class="bar-in">'
+      + '<div class="bar-info">已选 <b>' + n + '</b> 题' + (n ? '（点题目可取消）' : '（点题目可多选）') + '</div>'
+      + '<button class="btn" id="goSel"' + (n ? '' : ' disabled') + '>'
+      + (n ? '开始刷这 ' + n + ' 题' : '先选题') + '</button></div>';
+    var go = bar.querySelector('#goSel');
+    if (go) go.addEventListener('click', function(){
+      var qs = [];
+      for (var i = 0; i < selIds.length; i++) if (QMAP[selIds[i]]) qs.push(QMAP[selIds[i]]);
+      if (!qs.length) return;
+      if (ST.shuffle) shuffleArr(qs);
+      begin('search', qs);
+    });
+
     window.scrollTo({top: 0, behavior: 'instant'});
   }
 
