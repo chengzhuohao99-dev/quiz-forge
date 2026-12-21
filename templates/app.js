@@ -652,6 +652,9 @@
     html += '</div>';
     view.innerHTML = html;
     applyI18n(view);
+    view.querySelectorAll('[data-lang]').forEach(function(el){
+      el.addEventListener('click', function(){ setLang(el.getAttribute('data-lang')); });
+    });
     view.querySelectorAll('.mcard').forEach(function(el){
       el.addEventListener('click', function(){
         var go = el.getAttribute('data-go');
