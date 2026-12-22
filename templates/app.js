@@ -596,6 +596,7 @@
     subtitle.textContent = '搜题 · Search';
     var kw = ST.searchKw || '';
     var hits = searchQuestions(kw);
+    var keepY = ST.searchScroll || 0;
     var sel = ST.searchSel || (ST.searchSel = {});
     var pickedAll = 0;
     for (var z in sel) if (sel[z]) pickedAll++;
@@ -651,6 +652,7 @@
     if (inp){
       inp.addEventListener('input', function(){
         ST.searchKw = inp.value;
+        ST.searchScroll = window.scrollY;
         renderSearch();
         var again = view.querySelector('#kw');
         if (again){ again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
@@ -664,6 +666,7 @@
         if (e.target && e.target.getAttribute && e.target.getAttribute('data-only')) return;
         var id = el.getAttribute('data-id');
         if (!id || !QMAP[id]) return;
+        ST.searchScroll = window.scrollY;
         if (ST.searchSel[id]) delete ST.searchSel[id]; else ST.searchSel[id] = 1;
         renderSearch();
       });
@@ -678,11 +681,13 @@
     var pa = view.querySelector('#pickAll');
     if (pa) pa.addEventListener('click', function(){
       for (var i = 0; i < hits.length; i++) ST.searchSel[hits[i].item.q.id] = 1;
+      ST.searchScroll = window.scrollY;
       renderSearch();
     });
     var pn = view.querySelector('#pickNone');
     if (pn) pn.addEventListener('click', function(){
       ST.searchSel = {};
+      ST.searchScroll = window.scrollY;
       renderSearch();
     });
 
@@ -706,7 +711,8 @@
       begin('search', qs);
     });
 
-    window.scrollTo({top: 0, behavior: 'instant'});
+    ST.searchScroll = keepY;
+    window.scrollTo(0, keepY);
   }
 
   function renderHome(){
@@ -764,7 +770,7 @@
         if (go === 'select') renderSelect();
         else if (go === 'wrong') { ST.tab = 'todo'; renderWrong(); }
         else if (go === 'history') renderHistory();
-        else if (go === 'search') { ST.searchKw = ''; renderSearch(); }
+        else if (go === 'search') { ST.searchKw = ''; ST.searchScroll = 0; renderSearch(); }
         else renderFav();
       });
     });
@@ -1307,6 +1313,8 @@
     begin(mode, pickPool(qs, false));
   }
   function begin(mode, qs){
+    if (['select', 'search', 'wrong', 'fav', 'history'].indexOf(ST.view) >= 0) ST.returnTo = ST.view;
+    ST.backTo = null;
     ST.mode = mode;
     ST.queue = qs;
     ST.pos = 0;
@@ -1738,6 +1746,42 @@
     bar.innerHTML = '';
   }
 
+  function snapshotResult(){
+    return {
+      mode: ST.mode,
+      queue: ST.queue.slice(),
+      ans: ST.ans.map(function(a){
+        return { order: a.order.slice(), picked: a.picked.slice(), flagged: !!a.flagged, locked: !!a.locked, ok: a.ok };
+      }),
+      log: ST.log.map(function(x){
+        return { qid: x.qid, idx: x.idx, ok: !!x.ok, pickedKeys: (x.pickedKeys || []).slice() };
+      })
+    };
+  }
+  function restoreResult(s){
+    ST.mode = s.mode; ST.queue = s.queue; ST.ans = s.ans; ST.log = s.log;
+    ST.submitted = true; ST.review = false; ST.replay = false; ST.backTo = null;
+    renderResult();
+  }
+  function backLabel(){
+    var t = ST.returnTo;
+    if (t === 'search') return '回搜题';
+    if (t === 'wrong') return '回错题本';
+    if (t === 'fav') return '回收藏';
+    if (t === 'history') return '回练习回顾';
+    return '重新选卷';
+  }
+  function goReturn(){
+    var t = ST.backTo || ST.returnTo || 'select';
+    ST.backTo = null;
+    if (t === 'search') return renderSearch();
+    if (t === 'wrong') return renderWrong();
+    if (t === 'fav') return renderFav();
+    if (t === 'history') return renderHistory();
+    if (t === 'home') return renderHome();
+    return renderSelect();
+  }
+
   function renderResult(){
     ST.view = 'result';
     btnBack.style.display = '';
@@ -1767,8 +1811,8 @@
       + (wrong.length ? '<button class="btn sec" id="redo">重做错题</button>' : '')
       + '</div>';
     html += '<div class="act" style="margin-top:-6px">'
-      + '<button class="btn sec" id="back">' + (ST.mode === 'todo' || ST.mode === 'history' || ST.mode === 'unsure'
-          ? '回错题本' : ST.mode === 'fav' ? '回收藏' : '重新选卷') + '</button>'
+      + '<button class="btn sec" id="back">' + backLabel() + '</button>'
+      + (ST.prevResult ? '<button class="btn sec" id="prevRes">回看上一轮</button>' : '')
       + (flagN ? '<button class="btn sec" id="toUnsure">看不确定 ' + flagN + ' 题</button>' : '')
       + '</div>';
 
@@ -1803,37 +1847,38 @@
     });
     var rd = view.querySelector('#redo');
     if (rd) rd.addEventListener('click', function(){
+      ST.prevResult = snapshotResult();       // 重做前留一份，可回看
       var qs = [];
       for (var i = 0; i < wrong.length; i++) qs.push(QMAP[wrong[i].qid]);
       begin(ST.mode, pickPool(qs));
     });
-    view.querySelector('#back').addEventListener('click', function(){
-      if (ST.mode === 'todo' || ST.mode === 'history' || ST.mode === 'unsure') renderWrong();
-      else if (ST.mode === 'fav') renderFav();
-      else renderSelect();
+    var pr = view.querySelector('#prevRes');
+    if (pr) pr.addEventListener('click', function(){
+      var cur = snapshotResult();
+      var prev = ST.prevResult;
+      ST.prevResult = cur;
+      restoreResult(prev);
     });
+    view.querySelector('#back').addEventListener('click', goReturn);
     var tu = view.querySelector('#toUnsure');
-    if (tu) tu.addEventListener('click', function(){ ST.tab = 'unsure'; renderWrong(); });
+    if (tu) tu.addEventListener('click', function(){
+      ST.backTo = 'result'; ST.tab = 'unsure'; renderWrong();
+    });
     window.scrollTo({top:0, behavior:'instant'});
   }
 
   /* ---------- 全局 ---------- */
   function goBack(){
+    if (ST.backTo === 'result'){ ST.backTo = null; return renderResult(); }
     if (ST.view === 'home') return;
     if (ST.view === 'quiz'){
       if (ST.review){ return ST.replay ? renderHistory() : renderResult(); }
       var answered = 0;
       for (var i = 0; i < ST.ans.length; i++) if (ST.ans[i].picked.length) answered++;
       if (answered && !confirm('正在做题，返回会丢弃本次进度，确定返回？')) return;
-      if (ST.mode === 'todo' || ST.mode === 'history' || ST.mode === 'unsure') return renderWrong();
-      if (ST.mode === 'fav') return renderFav();
-      return renderSelect();
+      return goReturn();
     }
-    if (ST.view === 'result'){
-      if (ST.mode === 'todo' || ST.mode === 'history' || ST.mode === 'unsure') return renderWrong();
-      if (ST.mode === 'fav') return renderFav();
-      return renderSelect();
-    }
+    if (ST.view === 'result') return goReturn();
     if (ST.view === 'select') return renderHome();
     return renderHome();
   }
