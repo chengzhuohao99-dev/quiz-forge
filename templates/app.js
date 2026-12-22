@@ -21,7 +21,7 @@
     lang: 'zh', searchKw: '',
     sessionSaved: false, replay: false,
     src: { todo: true, history: false, unsure: false },
-    store: { wrongHistory: {}, wrongTodo: {}, fav: {}, unsure: {}, sessions: [] }
+    store: { wrongHistory: {}, wrongTodo: {}, fav: {}, unsure: {}, sessions: [], progress: null }
   };
 
   function save(){
@@ -31,7 +31,8 @@
         shuffleOpts: ST.shuffleOpts, shuffleQ: ST.shuffleQ, limit: ST.limit,
         paperMode: ST.paperMode, src: ST.src,
         wrongHistory: ST.store.wrongHistory, wrongTodo: ST.store.wrongTodo,
-        fav: ST.store.fav, unsure: ST.store.unsure, sessions: ST.store.sessions
+        fav: ST.store.fav, unsure: ST.store.unsure, sessions: ST.store.sessions,
+        progress: ST.store.progress
       }));
     }catch(e){}
   }
@@ -54,6 +55,7 @@
       if (d.fav) ST.store.fav = d.fav;
       if (d.unsure) ST.store.unsure = d.unsure;
       if (Array.isArray(d.sessions)) ST.store.sessions = d.sessions;
+      if (d.progress && typeof d.progress === 'object') ST.store.progress = d.progress;
     }catch(e){}
   }
   load();
@@ -723,6 +725,11 @@
     var hCnt = (ST.store.sessions || []).length;
     var html = '<div class="hero"><h1>电气设备题库</h1><p>'
       + DATA.meta.sessions + ' ' + metaUnit() + ' · ' + DATA.meta.chapters + ' 个章节 · 共 ' + DATA.meta.total + ' 题</p></div>';
+    if (hasProgress()){
+      var gp = ST.store.progress;
+      html += '<button class="resume-card" id="resumeBtn">▶ 继续上次练习　第 '
+        + (Math.min(gp.pos + 1, gp.queue.length)) + ' / ' + gp.queue.length + ' 题</button>';
+    }
     html += '<div class="stats">'
       + '<div class="stat"><b>' + DATA.meta.total + '</b><span>题目总数</span></div>'
       + '<div class="stat"><b>' + tN + '</b><span>待刷错题</span></div>'
@@ -764,6 +771,8 @@
     view.querySelectorAll('[data-lang]').forEach(function(el){
       el.addEventListener('click', function(){ setLang(el.getAttribute('data-lang')); });
     });
+    var rb = view.querySelector('#resumeBtn');
+    if (rb) rb.addEventListener('click', function(){ resumeProgress(); });
     view.querySelectorAll('.mcard').forEach(function(el){
       el.addEventListener('click', function(){
         var go = el.getAttribute('data-go');
@@ -1312,9 +1321,62 @@
     if (!qs.length) return;
     begin(mode, pickPool(qs, false));
   }
+  /* ---------- 断点续做 ---------- */
+  function saveProgress(){
+    if (ST.view !== 'quiz' || ST.review || ST.replay || !ST.queue.length) return;
+    ST.store.progress = {
+      mode: ST.mode, returnTo: ST.returnTo, pos: ST.pos,
+      queue: ST.queue.map(function(it){ return it.q.id; }),
+      ans: ST.ans.map(function(a){
+        return { order: a.order.slice(), picked: a.picked.slice(), flagged: !!a.flagged, locked: !!a.locked, ok: a.ok };
+      }),
+      submitted: !!ST.submitted, paperMode: !!ST.paperMode, at: Date.now()
+    };
+    save();
+  }
+  function clearProgress(){
+    if (ST.store.progress){ ST.store.progress = null; save(); }
+  }
+  function hasProgress(){
+    var p = ST.store.progress;
+    return !!(p && p.queue && p.queue.length && !p.submitted);
+  }
+  function resumeProgress(){
+    var p = ST.store.progress;
+    if (!p || !p.queue || !p.queue.length) return false;
+    var qs = [];
+    for (var i = 0; i < p.queue.length; i++){
+      var it = QMAP[p.queue[i]];
+      if (it) qs.push(it);
+    }
+    if (!qs.length){ clearProgress(); return false; }
+    ST.mode = p.mode || 'normal';
+    ST.returnTo = p.returnTo || ST.returnTo || 'select';
+    ST.queue = qs;
+    ST.pos = Math.max(0, Math.min(p.pos || 0, qs.length - 1));
+    ST.ans = (p.ans && p.ans.length === qs.length) ? p.ans.map(function(a){
+      return { order: a.order, picked: a.picked, flagged: !!a.flagged, locked: !!a.locked, ok: a.ok };
+    }) : qs.map(function(it){ return { order: buildOrder(it.q), picked: [], flagged: false, locked: false, ok: null }; });
+    ST.log = [];
+    ST.submitted = !!p.submitted;
+    ST.review = false; ST.replay = false; ST.backTo = null;
+    ST.navOpen = false; ST.unsureOnly = false; ST.sessionSaved = false;
+    ST.paperMode = (typeof p.paperMode === 'boolean') ? p.paperMode : ST.paperMode;
+    renderQuiz();
+    flash('已恢复上次进度：第 ' + (ST.pos + 1) + ' / ' + qs.length + ' 题');
+    return true;
+  }
+
   function begin(mode, qs){
     if (['select', 'search', 'wrong', 'fav', 'history'].indexOf(ST.view) >= 0) ST.returnTo = ST.view;
     ST.backTo = null;
+    // 同一套题有未完成进度 → 自动续做
+    var p = ST.store.progress;
+    if (p && !p.submitted && p.queue && p.queue.length === qs.length && ST.view !== 'quiz'){
+      var same = true;
+      for (var si = 0; si < qs.length; si++) if (p.queue[si] !== qs[si].q.id){ same = false; break; }
+      if (same && resumeProgress()) return;
+    }
     ST.mode = mode;
     ST.queue = qs;
     ST.pos = 0;
@@ -1537,6 +1599,7 @@
     }
 
     if (keepScroll) window.scrollTo(0, y); else window.scrollTo({top:0, behavior:'instant'});
+    saveProgress();
   }
 
   function navSheet(doneN, flagN){
@@ -1784,6 +1847,7 @@
 
   function renderResult(){
     ST.view = 'result';
+    clearProgress();
     btnBack.style.display = '';
     bar.innerHTML = '';
     ST.navOpen = false;
@@ -1873,9 +1937,7 @@
     if (ST.view === 'home') return;
     if (ST.view === 'quiz'){
       if (ST.review){ return ST.replay ? renderHistory() : renderResult(); }
-      var answered = 0;
-      for (var i = 0; i < ST.ans.length; i++) if (ST.ans[i].picked.length) answered++;
-      if (answered && !confirm('正在做题，返回会丢弃本次进度，确定返回？')) return;
+      saveProgress();
       return goReturn();
     }
     if (ST.view === 'result') return goReturn();
